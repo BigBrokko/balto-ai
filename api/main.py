@@ -9,10 +9,12 @@ from core.loop import SimState, run_simulation
 
 sim_state = SimState()
 
+
 def main():
     num_ticks = 17280  # Number of ticks to simulate
     run_simulation(sim_state, num_ticks)
     return 0
+
 
 if __name__ == "__main__":
     main()

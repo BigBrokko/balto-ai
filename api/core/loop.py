@@ -4,7 +4,13 @@ class SimState:
         self.day = 0
         self.ticks_in_day = 17280
         self.tick_duration = 0.1
-        self.stats_raw = {"mood": self.ticks_in_day, "energy": self.ticks_in_day, "hunger": self.ticks_in_day, "thirst": self.ticks_in_day, "boredom": self.ticks_in_day}
+        self.stats_raw = {
+            "mood": self.ticks_in_day,
+            "energy": self.ticks_in_day,
+            "hunger": self.ticks_in_day,
+            "thirst": self.ticks_in_day,
+            "boredom": self.ticks_in_day,
+        }
         self.stats_percent = {stat: 100.0 for stat in self.stats_raw}
 
     def update(self):
@@ -27,7 +33,6 @@ class SimState:
             self.day += 1
 
 
-
 def run_simulation(sim_state: SimState, num_ticks: int):
     lines = 0
     for _ in range(num_ticks):
@@ -37,5 +42,3 @@ def run_simulation(sim_state: SimState, num_ticks: int):
         for stat, value in sim_state.stats_percent.items():
             print(f"{stat.capitalize()}: {value:.2f}\033[K")
         lines = len(sim_state.stats_percent)
-
-       
