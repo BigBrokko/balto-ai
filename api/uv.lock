@@ -45,6 +45,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "ollama" },
     { name = "pytest" },
     { name = "ruff" },
 ]
@@ -54,6 +55,7 @@ requires-dist = [{ name = "ollama", specifier = "==0.6.3" }]
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "ollama", specifier = "==0.6.3" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "ruff", specifier = "==0.17.4" },
 ]

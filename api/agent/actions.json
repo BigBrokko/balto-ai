@@ -1,0 +1,27 @@
+[
+    {
+        "name": "eat",
+        "description": "Actions for eating something",
+        "parameters": {}
+    },
+    {
+        "name": "talk",
+        "description": "Actions for talking",
+        "parameters": {
+            "text": {
+                "type": "string",
+                "description": "The text to say"
+            }
+        }
+    },
+    {
+        "name": "drink",
+        "description": "Actions for drinking",
+        "parameters": {}
+    },
+    {
+        "name": "sleep",
+        "description": "Actions for sleeping",
+        "parameters": {}
+    }
+]

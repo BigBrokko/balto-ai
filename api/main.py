@@ -11,7 +11,7 @@ sim_state = SimState()
 
 
 def main():
-    num_ticks = 17280  # Number of ticks to simulate
+    num_ticks = 100  # Number of ticks to simulate
     run_simulation(sim_state, num_ticks)
     return 0
 
