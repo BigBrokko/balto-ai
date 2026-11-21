@@ -35,6 +35,21 @@ def init_db():
     """)
     conn.commit()
 
+def store_event(text: str, day: int, importance: int):
+    embedding = embed_text(text)
+    cursor.execute("""
+        INSERT INTO events (day, event_type, importance, event_data, embedding)
+        VALUES (?, ?, ?, ?, ?)
+    """, (day, "event", importance, text, to_blob(embedding)))
+    conn.commit()
+
+def store_reflection(text: str, day: int, importance: int):
+    embedding = embed_text(text)
+    cursor.execute("""
+        INSERT INTO reflections (day, text, importance, embedding)
+        VALUES (?, ?, ?, ?)
+    """, (day, text, importance, to_blob(embedding)))
+    conn.commit()
 
 def embed_text(text: str) -> list[float]:
     output = ollama.embeddings(
