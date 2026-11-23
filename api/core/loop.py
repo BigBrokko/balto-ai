@@ -1,6 +1,7 @@
 import os
 
 from agent.agent import Balto, Stats
+from core.db import store_event
 
 MODEL = os.getenv('MODEL', 'qwen3.5:4b')
 
@@ -19,9 +20,15 @@ class SimState:
             self.tick = 0
             self.day += 1
 
+        return [{
+            "tick": self.tick,
+            "day": self.day
+        }]
+
 
 def run_simulation(sim_state: SimState, num_ticks: int):
-    agent = Balto(MODEL, "agent/actions.json", Stats())
-    for _ in range(num_ticks):
+    agent = Balto(MODEL, Stats())
+    while True:
         sim_state.update()
-        agent.step("")
+        output = agent.step("")
+        store_event(str(output), sim_state.day, 1)

@@ -1,20 +1,63 @@
-"""
-This file is for testing the simulation loop.
-It initializes the simulation state and runs the simulation for a specified number of ticks.
-Works in the terminal and prints the stats in a formatted way.
-The simulation state is updated every tick, and the stats are printed in a loop until the specified number of ticks is reached.
-"""
+import asyncio
+import traceback
+from contextlib import asynccontextmanager
 
-from core.loop import SimState, run_simulation
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+
+from agent.agent import Balto, Stats
+from core.db import init_db, store_event
+from core.loop import SimState
 
 sim_state = SimState()
+balto = Balto("qwen3.5:4b", Stats())
 
 
-def main():
-    num_ticks = 100  # Number of ticks to simulate
-    run_simulation(sim_state, num_ticks)
-    return 0
+TICK = 1/30
 
+async def simulation_loop():
+    while True:
+        try:
+            sim_state.update()
+            output = balto.step("")
+            store_event(str(output), sim_state.tick, sim_state.day, 1)
+            await asyncio.sleep(TICK)
+        except Exception:   # noqa: BLE001
+            traceback.print_exc()
+            await asyncio.sleep(1)
+        await asyncio.sleep(TICK)
 
-if __name__ == "__main__":
-    main()
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    task = asyncio.create_task(simulation_loop())
+    yield
+    task.cancel()
+
+app = FastAPI(lifespan=lifespan)
+
+@app.get("/")
+def read_root():
+    return {"message": "Welcome to the Simulation API"}
+
+@app.get("/simulation-state")
+def read_simulation_state():
+    return get_simulation_state()
+
+def get_simulation_state():
+    return {
+        "tick": sim_state.tick,
+        "day": sim_state.day,
+        "ticks_in_day": sim_state.ticks_in_day,
+        "tick_duration": sim_state.tick_duration,
+        "stats": balto.stats.return_stats()
+    }
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await websocket.accept()
+    try:
+        while True:
+            await websocket.send_json(get_simulation_state())
+            await asyncio.sleep(TICK)
+    except WebSocketDisconnect:
+        print("Client disconnected")

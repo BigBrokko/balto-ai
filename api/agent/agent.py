@@ -56,7 +56,7 @@ class Balto:
         response = ollama.chat(
             model=self.model,
             messages=[
-                {"role": "system", "content": f"You are a living being. You have certain stats from 0 to 100, 100 means that the stat is satisfied. You have certain actions{self.tools}, choose one based on your stats."},
+                {"role": "system", "content": f"You are a living being. You have certain stats from 0 to 100, 100 means that the stat is satisfied. You have certain actions{self.tools}, choose one based on your stats. If you have nothing to do, you can skip a turn."},
                 {"role": "user", "content": str(message) + " " + stats}
             ],
             format=Choice.model_json_schema(),
@@ -81,7 +81,7 @@ class Balto:
         result = execute(choice.action, arguments)
         if result is not None:
             self.stats.apply(EFFECTS[choice.action])
-            print(result)
+            return result
         return
 
     def test_step(self):

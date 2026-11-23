@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 class Choice(BaseModel):
     reason: str = Field("Waarom kiest Balto dit?")
-    action: Literal["eat", "sleep", "drink", "talk"]
+    action: Literal["eat", "sleep", "drink", "talk", "skip"]
     text: str | None = Field(default=None, description="The text to say if Balto wants to talk")
 
 class TalkArgs(BaseModel):
@@ -16,6 +16,8 @@ class EatArgs(BaseModel):
 class DrinkArgs(BaseModel):
     pass
 class SleepArgs(BaseModel):
+    pass
+class SkipArgs(BaseModel):
     pass
 
 def eat():
@@ -36,6 +38,12 @@ def drink():
     """
     return "Balto is drinking"
 
+def skip():
+    """
+    Actions for skipping a turn
+    """
+    return "Balto skipped a turn"
+
 def talk(text: str):
     return f"Balto says: {text}"
 
@@ -43,7 +51,8 @@ EXECUTER = {
     "eat": (EatArgs, eat),
     "sleep": (SleepArgs, sleep),
     "drink": (DrinkArgs, drink),
-    "talk": (TalkArgs, talk)
+    "talk": (TalkArgs, talk),
+    "skip": (SkipArgs, skip)
 }
 
 EFFECTS = {
@@ -51,6 +60,7 @@ EFFECTS = {
     "sleep": {"energy": 40},
     "drink": {"thirst": 35},
     "talk":  {"mood": 15, "boredom": 20},
+    "skip":  {"mood": 0}
 }
 
 
