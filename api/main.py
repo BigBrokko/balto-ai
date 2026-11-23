@@ -5,14 +5,23 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from agent.agent import Balto, Stats
-from core.db import init_db, store_event
+from core.db import init_db, store_event, save_state, load_state
 from core.loop import SimState
 
-sim_state = SimState()
-balto = Balto("qwen3.5:4b", Stats())
+
+init_db()
+last_state = load_state()
+if last_state != {}:
+    sim_state = SimState(last_state.get("tick", 0), last_state.get("day", 0))
+    balto = Balto("qwen3.5:4b", Stats(last_state.get("mood", 100), last_state.get("energy", 100), last_state.get("hunger", 100), last_state.get("thirst", 100), last_state.get("boredom", 100)))
+else:
+    sim_state = SimState()
+    balto = Balto("qwen3.5:4b", Stats())
 
 
-TICK = 1/30
+
+
+TICK = 5
 
 async def simulation_loop():
     while True:
@@ -20,6 +29,16 @@ async def simulation_loop():
             sim_state.update()
             output = balto.step("")
             store_event(str(output), sim_state.tick, sim_state.day, 1)
+            if sim_state.tick % 10 == 0:
+                save_state({
+                    "tick": sim_state.tick,
+                    "day": sim_state.day,
+                    "mood": balto.stats.mood,
+                    "energy": balto.stats.energy,
+                    "hunger": balto.stats.hunger,
+                    "thirst": balto.stats.thirst,
+                    "boredom": balto.stats.boredom
+                })
             await asyncio.sleep(TICK)
         except Exception:   # noqa: BLE001
             traceback.print_exc()
@@ -28,7 +47,6 @@ async def simulation_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db()
     task = asyncio.create_task(simulation_loop())
     yield
     task.cancel()

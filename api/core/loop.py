@@ -6,11 +6,11 @@ from core.db import store_event
 MODEL = os.getenv('MODEL', 'qwen3.5:4b')
 
 class SimState:
-    def __init__(self):
-        self.tick = 0
-        self.day = 0
+    def __init__(self, tick: int = 0, day: int = 0):
+        self.tick = tick
+        self.day = day
         self.ticks_in_day = 17280
-        self.tick_duration = 0.1
+        self.tick_duration = 5
 
     def update(self):
         self.tick += 1

@@ -14,11 +14,12 @@ class Stats:
     """
     Dataclass for the stats of the agent
     """
-    mood: float = 100
-    energy: float = 100
-    hunger: float = 100
-    thirst: float = 100
-    boredom: float = 100
+    def __init__(self, mood: float = 100, energy: float = 100, hunger: float = 100, thirst: float = 100, boredom: float = 100):
+        self.mood: float = mood
+        self.energy: float = energy
+        self.hunger: float = hunger
+        self.thirst: float = thirst
+        self.boredom: float = boredom
 
     def next_tick(self):
         self.mood = max(0, self.mood - 0.2)

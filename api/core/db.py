@@ -38,6 +38,19 @@ def init_db():
             embedding BLOB NOT NULL
         )
     """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS simulation_state (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            tick INTEGER NOT NULL,
+            day INTEGER NOT NULL,
+            mood float NOT NULL,
+            energy float NOT NULL,
+            hunger float NOT NULL,
+            thirst float NOT NULL,
+            boredom float NOT NULL
+        )
+    """)
     conn.commit()
 
 def store_event(text: str, tick:int, day: int, importance: int):
@@ -78,5 +91,52 @@ def to_blob(input: list) -> bytes:
 def from_blob(blob: bytes) -> list[float]:
     return list(struct.unpack(f"{len(blob) // 4}f", blob))
 
+def save_state(state: dict):
+    cursor.execute("""
+        INSERT INTO simulation_state (tick, day, mood, energy, hunger, thirst, boredom)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+    """, (
+        state.get("tick"),
+        state.get("day"),
+        state.get("mood"),
+        state.get("energy"),
+        state.get("hunger"),
+        state.get("thirst"),
+        state.get("boredom")
+    ))
+    conn.commit()
+
+def load_state() -> dict:
+    cursor.execute("""
+        SELECT tick, day, mood, energy, hunger, thirst, boredom FROM simulation_state
+        ORDER BY timestamp DESC
+        LIMIT 1
+    """)
+    row = cursor.fetchone()
+    if row:
+        return {
+            "tick": row[0],
+            "day": row[1],
+            "mood": row[2],
+            "energy": row[3],
+            "hunger": row[4],
+            "thirst": row[5],
+            "boredom": row[6]
+        }
+    return {}
+
 if __name__ == "__main__":
     init_db()
+
+    test_dict = {
+        "tick": 123,
+        "day": 456,
+        "mood": 78.9,
+        "energy": 12.3,
+        "hunger": 45.6,
+        "thirst": 78.9,
+        "boredom": 12.3
+    }
+
+    save_state(test_dict)
+    print(load_state())  # Should print the test_dict values
