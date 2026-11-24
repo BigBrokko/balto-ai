@@ -46,9 +46,9 @@ def init_db():
             day INTEGER NOT NULL,
             mood float NOT NULL,
             energy float NOT NULL,
-            hunger float NOT NULL,
-            thirst float NOT NULL,
-            boredom float NOT NULL
+            fullness float NOT NULL,
+            hydration float NOT NULL,
+            excitement float NOT NULL
         )
     """)
     conn.commit()
@@ -93,22 +93,22 @@ def from_blob(blob: bytes) -> list[float]:
 
 def save_state(state: dict):
     cursor.execute("""
-        INSERT INTO simulation_state (tick, day, mood, energy, hunger, thirst, boredom)
+        INSERT INTO simulation_state (tick, day, mood, energy, fullness, hydration, excitement)
         VALUES (?, ?, ?, ?, ?, ?, ?)
     """, (
         state.get("tick"),
         state.get("day"),
         state.get("mood"),
         state.get("energy"),
-        state.get("hunger"),
-        state.get("thirst"),
-        state.get("boredom")
+        state.get("fullness"),
+        state.get("hydration"),
+        state.get("excitement")
     ))
     conn.commit()
 
 def load_state() -> dict:
     cursor.execute("""
-        SELECT tick, day, mood, energy, hunger, thirst, boredom FROM simulation_state
+        SELECT tick, day, mood, energy, fullness, hydration, excitement FROM simulation_state
         ORDER BY timestamp DESC
         LIMIT 1
     """)
@@ -119,9 +119,9 @@ def load_state() -> dict:
             "day": row[1],
             "mood": row[2],
             "energy": row[3],
-            "hunger": row[4],
-            "thirst": row[5],
-            "boredom": row[6]
+            "fullness": row[4],
+            "hydration": row[5],
+            "excitement": row[6]
         }
     return {}
 
@@ -133,9 +133,9 @@ if __name__ == "__main__":
         "day": 456,
         "mood": 78.9,
         "energy": 12.3,
-        "hunger": 45.6,
-        "thirst": 78.9,
-        "boredom": 12.3
+        "fullness": 45.6,
+        "hydration": 78.9,
+        "excitement": 12.3
     }
 
     save_state(test_dict)
