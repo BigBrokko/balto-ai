@@ -31,4 +31,4 @@ def run_simulation(sim_state: SimState, num_ticks: int):
     while True:
         sim_state.update()
         output = agent.step("")
-        store_event(str(output), sim_state.day, 1)
+        store_event(str(output.text), sim_state.day, int(output.importance))

@@ -13,10 +13,10 @@ init_db()
 last_state = load_state()
 if last_state != {}:
     sim_state = SimState(last_state.get("tick", 0), last_state.get("day", 0))
-    balto = Balto("qwen3.5:4b", Stats(last_state.get("mood", 100), last_state.get("energy", 100), last_state.get("hunger", 100), last_state.get("thirst", 100), last_state.get("boredom", 100)))
+    balto = Balto("qwen3.5:9b", Stats(last_state.get("mood", 100), last_state.get("energy", 100), last_state.get("fullness", 100), last_state.get("hydration", 100), last_state.get("excitement", 100)))
 else:
     sim_state = SimState()
-    balto = Balto("qwen3.5:4b", Stats())
+    balto = Balto("qwen3.5:9b", Stats())
 
 
 
@@ -28,16 +28,17 @@ async def simulation_loop():
         try:
             sim_state.update()
             output = balto.step("")
-            store_event(str(output), sim_state.tick, sim_state.day, 1)
+            print(f"output = {output}\n\n")
+            store_event(str(output.get("text")), sim_state.tick, sim_state.day, int(output.get("importance")))
             if sim_state.tick % 10 == 0:
                 save_state({
                     "tick": sim_state.tick,
                     "day": sim_state.day,
                     "mood": balto.stats.mood,
                     "energy": balto.stats.energy,
-                    "hunger": balto.stats.hunger,
-                    "thirst": balto.stats.thirst,
-                    "boredom": balto.stats.boredom
+                    "fullness": balto.stats.fullness,
+                    "hydration": balto.stats.hydration,
+                    "excitement": balto.stats.excitement
                 })
             await asyncio.sleep(TICK)
         except Exception:   # noqa: BLE001
