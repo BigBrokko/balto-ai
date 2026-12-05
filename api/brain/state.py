@@ -1,0 +1,28 @@
+from dataclasses import dataclass, field
+
+from agent.actions import Choice
+from agent.agent import Stats
+
+
+@dataclass
+class BrainState:
+    stats: Stats
+    tick: int = 0
+    day: int = 0
+    history: list[dict] = field(default_factory=list)
+
+    # Per tick: wordt aan het begin van elke tick leeggemaakt
+    decision: Choice | None = None
+    result: dict | None = None
+    trace: list[str] = field(default_factory=list)
+
+    def start_tick(self, tick: int, day: int):
+        self.tick = tick
+        self.day = day
+        self.decision = None
+        self.result = None
+        self.trace = []
+
+    def remember(self, message: dict, max_size: int = 12):
+        self.history.append(message)
+        self.history = self.history[-max_size:]

@@ -5,20 +5,41 @@ from pydantic import BaseModel, Field
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from agent.agent import Balto, Stats
+from agent.agent import Stats
+from brain.brain import Brain
+from brain.state import BrainState
+from brain.modules.feelings import FeelingsModule
+from brain.modules.decision import DecisionModule
+from brain.modules.acting import ActingModule
 from core.db import init_db, store_event, save_state, load_state, add_message
 from core.loop import SimState
 
+
+MODEL = "qwen3.5:9b"
 
 init_db()
 last_state = load_state()
 if last_state != {}:
     sim_state = SimState(last_state.get("tick", 0), last_state.get("day", 0))
-    balto = Balto("qwen3.5:9b", Stats(last_state.get("mood", 100), last_state.get("energy", 100), last_state.get("fullness", 100), last_state.get("hydration", 100), last_state.get("excitement", 100)))
+    stats = Stats(
+        last_state.get("mood", 100),
+        last_state.get("energy", 100),
+        last_state.get("fullness", 100),
+        last_state.get("hydration", 100),
+        last_state.get("excitement", 100),
+    )
 else:
     sim_state = SimState()
-    balto = Balto("qwen3.5:9b", Stats())
+    stats = Stats()
 
+brain = Brain(
+    state=BrainState(stats=stats),
+    modules=[
+        FeelingsModule(),
+        DecisionModule(MODEL),
+        ActingModule(),
+    ],
+)
 
 
 class Message(BaseModel):
@@ -31,7 +52,8 @@ async def simulation_loop():
     while True:
         try:
             sim_state.update()
-            output = await asyncio.to_thread(balto.step, "")
+            output = await asyncio.to_thread(brain.step, sim_state.tick, sim_state.day)
+            print(f"trace = {brain.state.trace}")
             print(f"output = {output}\n\n")
             if output is None:
                 print("Balto deed deze tick niets (ongeldig antwoord), tick overgeslagen")
@@ -55,16 +77,17 @@ async def simulation_loop():
                     read=True,
                 )
             if sim_state.tick % 10 == 0:
+                current = brain.state.stats
                 await asyncio.to_thread(save_state, {
                     "tick": sim_state.tick,
                     "day": sim_state.day,
-                    "mood": balto.stats.mood,
-                    "energy": balto.stats.energy,
-                    "fullness": balto.stats.fullness,
-                    "hydration": balto.stats.hydration,
-                    "excitement": balto.stats.excitement
+                    "mood": current.mood,
+                    "energy": current.energy,
+                    "fullness": current.fullness,
+                    "hydration": current.hydration,
+                    "excitement": current.excitement
                 })
-            await asyncio.sleep(TICK)
+
         except Exception:   # noqa: BLE001
             traceback.print_exc()
             await asyncio.sleep(1)
@@ -92,7 +115,7 @@ def get_simulation_state():
         "day": sim_state.day,
         "ticks_in_day": sim_state.ticks_in_day,
         "tick_duration": sim_state.tick_duration,
-        "stats": balto.stats.return_stats()
+        "stats": brain.state.stats.return_stats()
     }
 
 @app.websocket("/ws")
