@@ -1,11 +1,12 @@
 import asyncio
 import traceback
 from contextlib import asynccontextmanager
+from pydantic import BaseModel, Field
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from agent.agent import Balto, Stats
-from core.db import init_db, store_event, save_state, load_state
+from core.db import init_db, store_event, save_state, load_state, add_message
 from core.loop import SimState
 
 
@@ -20,18 +21,41 @@ else:
 
 
 
+class Message(BaseModel):
+    user: str = Field(default="Anoniem", max_length=30)
+    message: str = Field(min_length=1, max_length=500)
 
-TICK = 5
+TICK = 1
 
 async def simulation_loop():
     while True:
         try:
             sim_state.update()
-            output = balto.step("")
+            output = await asyncio.to_thread(balto.step, "")
             print(f"output = {output}\n\n")
-            store_event(str(output.get("text")), sim_state.tick, sim_state.day, int(output.get("importance")))
+            if output is None:
+                print("Balto deed deze tick niets (ongeldig antwoord), tick overgeslagen")
+                await asyncio.sleep(TICK)
+                continue
+            await asyncio.to_thread(
+                store_event,
+                str(output.get("text")),
+                sim_state.tick,
+                sim_state.day,
+                int(output.get("importance", 1)),
+            )
+            reply = output.get("reply")
+            if reply:
+                await asyncio.to_thread(
+                    add_message,
+                    day=sim_state.day,
+                    tick=sim_state.tick,
+                    user="Balto",
+                    text=f"@{reply['to']} {reply['message']}",
+                    read=True,
+                )
             if sim_state.tick % 10 == 0:
-                save_state({
+                await asyncio.to_thread(save_state, {
                     "tick": sim_state.tick,
                     "day": sim_state.day,
                     "mood": balto.stats.mood,
@@ -80,3 +104,12 @@ async def websocket_endpoint(websocket: WebSocket):
             await asyncio.sleep(TICK)
     except WebSocketDisconnect:
         print("Client disconnected")
+
+@app.post("/messages", status_code=201)
+def add_message_to_board(message: Message):
+    return add_message(
+        day=sim_state.day,
+        tick=sim_state.tick,
+        user=message.user,
+        text=message.message,
+    )

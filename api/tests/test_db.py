@@ -1,16 +1,21 @@
+import pytest
+
 from core.db import embed_text, from_blob, to_blob
 
 
-def test_embedding():
-    text = (
-        "Enzo Knol, geboren als Enzo Erkelens (Rolde,[1] 8 juni 1993),"
-        " is een Nederlandstalige youtuber, vlogger en stemacteur. Hij brak in 2014 door op YouTube."
-        " Zijn hoofdkanaal bereikte in 2026 de mijlpaal van 3 miljoen abonnees. Hiermee is hij een van de succesvolste Nederlandstalige youtubers."
-        "[2][3][4][5] Hij is de jongere broer van Milan Knol, die ook enige tijd in de top-10 van populairste Nederlandstalige YouTubekanalen stond.[4]"
-    )
+def test_blob_roundtrip():
+    original = [0.1, -0.5, 0.123456789, 1.0, 0.0, -2.5e-5]
+    restored = from_blob(to_blob(original))
+
+    assert len(restored) == len(original)
+    assert restored == pytest.approx(original, rel=1e-6)
+
+
+@pytest.mark.skipif(True, reason="Heeft een draaiende Ollama nodig")
+def test_embedding_roundtrip():
+    text = "Balto ging een stukje wandelen in het park."
     embedding = embed_text(text)
-    blob = to_blob(embedding)
-    restored_embedding = from_blob(blob)
-    assert embedding == restored_embedding, (
-        "The restored embedding does not match the original embedding."
-    )
+    restored = from_blob(to_blob(embedding))
+
+    assert len(restored) == len(embedding)
+    assert restored == pytest.approx(embedding, rel=1e-6)
