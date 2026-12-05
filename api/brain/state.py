@@ -15,7 +15,9 @@ class BrainState:
     decision: Choice | None = None
     result: dict | None = None
     trace: list[str] = field(default_factory=list)
-
+    focus: str | None = None
+    memories: list[str] = field(default_factory=list)
+    
     def start_tick(self, tick: int, day: int):
         self.tick = tick
         self.day = day

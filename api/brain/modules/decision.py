@@ -17,7 +17,11 @@ class DecisionModule:
         if state.decision is not None:
             return False
         stats = ", ".join(f"{n}: {v:.0f}" for n, v in state.stats.return_stats().items())
-        user_msg = {"role": "user", "content": f"Stats: {stats}"}
+        prompt_text = f"Stats: {stats}"
+        if state.memories:
+            remembered = "\n".join(f"- {m}" for m in state.memories)
+            prompt_text += f"\n\n<memories>\n{remembered}\n</memories>"
+        user_msg = {"role": "user", "content": prompt_text}
 
         response = ollama.chat(
             model=self.model,

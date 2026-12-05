@@ -118,6 +118,19 @@ def load_context() -> list[dict]:
         """).fetchall()
     return [dict(row) for row in rows]
 
+def load_memories(limit: int = 500) -> list[dict]:
+    with db_lock:
+        rows = conn.execute(
+            """
+            SELECT event_data AS text, importance, tick, day, embedding
+            FROM events
+            WHERE embedding IS NOT NULL
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [{**dict(row), "embedding": from_blob(row["embedding"])} for row in rows]
 
 # ---------- simulation state ----------
 

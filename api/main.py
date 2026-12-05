@@ -12,6 +12,7 @@ from brain.modules.autopilot import AutopilotModule
 from brain.modules.feelings import FeelingsModule
 from brain.modules.decision import DecisionModule
 from brain.modules.acting import ActingModule
+from brain.modules.memory import MemoryModule
 from core.db import init_db, store_event, save_state, load_state, add_message
 from core.loop import SimState
 
@@ -38,6 +39,7 @@ brain = Brain(
     modules=[
         FeelingsModule(),
         AutopilotModule(),
+        MemoryModule(ticks_in_day=sim_state.ticks_in_day),
         DecisionModule(MODEL),
         ActingModule(),
     ],

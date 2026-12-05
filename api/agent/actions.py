@@ -82,9 +82,10 @@ def read_message_board(importance: int):
 
     messages = list(reversed(messages))  # oudste eerst, zoals een gesprek
     set_message_to_seen(tuple(m["id"] for m in messages))
+    said = "; ".join(f"{m['user']} said: {m['message']}" for m in messages)
     return {
-        "text": f"Balto read {len(messages)} new messages on the messageboard",
-        "importance": importance,
+        "text": f"Balto read the messageboard. {said}",
+        "importance": max(importance, 5),
         "observation": (
             "You read the messageboard. New messages:\n"
             f"{format_board(messages)}\n"
