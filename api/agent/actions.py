@@ -3,10 +3,11 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 from core.db import load_messages, set_message_to_seen, add_message
 
+Action = Literal["eat", "sleep", "drink", "skip", "read_message_board", "reply_to_message"]
 
 class Choice(BaseModel):
     reason: str = Field(description="Short reason for your choice")
-    action: Literal["eat", "sleep", "drink", "skip", "read_message_board", "reply_to_message"]
+    action: Action
     user: str | None = Field(
         default=None,
         description="Only for reply_to_message: the name of the visitor who wrote the message you reply to. Never your own name.",

@@ -10,6 +10,6 @@ class Brain:
     def step(self, tick: int, day: int) -> dict | None:
         self.state.start_tick(tick, day)
         for module in self.modules:
-            module.run(self.state)
-            self.state.trace.append(module.name)
+            if module.run(self.state):
+                self.state.trace.append(module.name)
         return self.state.result

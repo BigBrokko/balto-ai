@@ -8,6 +8,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from agent.agent import Stats
 from brain.brain import Brain
 from brain.state import BrainState
+from brain.modules.autopilot import AutopilotModule
 from brain.modules.feelings import FeelingsModule
 from brain.modules.decision import DecisionModule
 from brain.modules.acting import ActingModule
@@ -36,6 +37,7 @@ brain = Brain(
     state=BrainState(stats=stats),
     modules=[
         FeelingsModule(),
+        AutopilotModule(),
         DecisionModule(MODEL),
         ActingModule(),
     ],

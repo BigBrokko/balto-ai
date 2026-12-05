@@ -13,7 +13,9 @@ class DecisionModule:
         self.model = model
         self.prompt = PROMPT_TEMPLATE.format(tools=tools_to_prompt())
 
-    def run(self, state: BrainState) -> None:
+    def run(self, state: BrainState) -> bool:
+        if state.decision is not None:
+            return False
         stats = ", ".join(f"{n}: {v:.0f}" for n, v in state.stats.return_stats().items())
         user_msg = {"role": "user", "content": f"Stats: {stats}"}
 
@@ -24,11 +26,17 @@ class DecisionModule:
             think=False,
         )
 
+        content = response.message.content
+        if not content:
+            print("LLM gaf een leeg antwoord")
+            return True
+        
         try:
-            state.decision = Choice.model_validate_json(response.message.content)
+            state.decision = Choice.model_validate_json(content)
         except ValidationError as e:
             print("could not parse response:", e)
-            return
+            return True
 
         state.remember(user_msg)
-        state.remember({"role": "assistant", "content": response.message.content})
+        state.remember({"role": "assistant", "content": content})
+        return True
