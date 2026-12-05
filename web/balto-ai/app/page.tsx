@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { getLatestEvents } from "@/lib/db";
+import { getLatestEvents, getLatestMessages } from "@/lib/db";
 import EventsPanel from "@/components/EventsPanel";
 import StatsPanel from "@/components/StatsPanel";
+import MessageBoard from "@/components/MessageBoard";
 
 export default function Home() {
   return (
@@ -10,15 +11,26 @@ export default function Home() {
       <Suspense fallback={<PanelSkeleton title="Events" />}>
         <Events />
       </Suspense>
-      <StatsPanel />
+      <div className="flex min-h-0 flex-col gap-4">
+        <StatsPanel />
+        <Suspense fallback={<PanelSkeleton title="Prikbord" />}>
+          <Messages />
+        </Suspense>
+      </div>
     </main>
   );
 }
 
 async function Events() {
-  await connection(); // markeert dit deel als dynamisch, dus bij elk verzoek opnieuw
+  await connection();
   const events = getLatestEvents();
   return <EventsPanel initialEvents={events} />;
+}
+
+async function Messages() {
+  await connection();
+  const messages = getLatestMessages();
+  return <MessageBoard initialMessages={messages} />;
 }
 
 function PanelSkeleton({ title }: { title: string }) {

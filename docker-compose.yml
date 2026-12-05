@@ -35,6 +35,7 @@ services:
       context: ./web/balto-ai
     environment:
       SQLITE_PATH: /data/sim.db
+      API_URL: http://api:8001
     volumes:
       - data:/data
     ports:
