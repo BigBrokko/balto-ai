@@ -58,13 +58,13 @@ export default function BrainPanel() {
   return (
     <section className="flex flex-col rounded-lg border-2 border-black p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-bold">Brein</h2>
+        <h2 className="font-bold">Brain</h2>
         <span className={`text-xs ${connected ? "text-green-600" : "text-red-600"}`}>
-          {connected ? (active ? `● ${BY_ID.get(active)?.label ?? active} denkt…` : "● wacht op volgende tick") : "● geen verbinding"}
+          {connected ? (active ? `● ${BY_ID.get(active)?.label ?? active} is thinking…` : "● waiting for the next tick") : "● offline"}
         </span>
       </div>
 
-      <svg viewBox="0 0 400 375" className="mx-auto h-auto w-full max-w-md" role="img" aria-label="Balto's brein">
+      <svg viewBox="0 0 400 375" className="mx-auto h-auto w-full max-w-md" role="img" aria-label="Balto's brain">
         <ellipse cx={200} cy={165} rx={175} ry={140} fill="#f9fafb" stroke="#000" strokeWidth={3} />
         <line x1={200} y1={305} x2={200} y2={340 - RADIUS} stroke="#000" strokeWidth={3} />
 
@@ -89,7 +89,7 @@ export default function BrainPanel() {
           const isLit = lit.has(node.id);
           const fill = node.planned ? COLORS.idle : isActive ? COLORS.active : isLit ? COLORS.lit : COLORS.idle;
           const textColor = node.planned ? COLORS.planned : isActive || isLit ? "#fff" : "#000";
-          const badge = node.planned ? "later" : node.ai === true ? "AI" : node.ai === false ? "geen AI" : null;
+          const badge = node.planned ? "later" : node.ai === true ? "AI" : node.ai === false ? "no AI" : null;
 
           return (
             <g key={node.id}>
@@ -131,13 +131,13 @@ export default function BrainPanel() {
       <dl className="mt-2 grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1 text-sm">
         <dt className="font-semibold">Focus</dt>
         <dd className="truncate">{focus ?? "—"}</dd>
-        <dt className="font-semibold">Besluit</dt>
+        <dt className="font-semibold">Decision</dt>
         <dd className="truncate">
           {brain?.decision ? `${brain.decision.action} · ${brain.decision.reason}` : "—"}
         </dd>
-        <dt className="font-semibold">Gesprek met</dt>
+        <dt className="font-semibold">Talking to</dt>
         <dd className="truncate">{brain?.conversation_with ?? "—"}</dd>
-        <dt className="font-semibold">Leest</dt>
+        <dt className="font-semibold">Reading</dt>
         <dd className="truncate">
           {brain?.article ? (
             <a href={brain.article.url} target="_blank" rel="noopener noreferrer" className="underline">
@@ -150,10 +150,10 @@ export default function BrainPanel() {
       </dl>
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
-        <Legend color={COLORS.active} label="denkt nu" />
-        <Legend color={COLORS.lit} label="deze tick actief" />
-        <Legend color={COLORS.path} label="route van de tick" />
-        <Legend color={COLORS.idle} label="nog niet gebouwd" dashed />
+        <Legend color={COLORS.active} label="thinking now" />
+        <Legend color={COLORS.lit} label="active this tick" />
+        <Legend color={COLORS.path} label="route of the tick" />
+        <Legend color={COLORS.idle} label="not built yet" dashed />
       </div>
     </section>
   );

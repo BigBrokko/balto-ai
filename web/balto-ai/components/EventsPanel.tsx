@@ -40,7 +40,7 @@ export default function EventsPanel({ initialEvents }: { initialEvents: SimEvent
                 className={`rounded border-2 px-3 py-2 ${importanceStyle(e.importance)}`}
             >
                 <div className="mb-1 flex items-center gap-2 text-xs text-gray-500">
-                  <span>dag {e.day}</span>
+                  <span>day {e.day}</span>
                   {e.tick !== null && <span>· tick {e.tick}</span>}
                   <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-700">
                     {e.event_type}

@@ -14,7 +14,7 @@ class DecisionModule:
         self.prompt = PROMPT_TEMPLATE.format(tools=tools_to_prompt())
 
     def run(self, state: BrainState) -> bool:
-        if state.decision is not None:
+        if state.busy or state.decision is not None:
             return False
         stats = ", ".join(f"{n}: {v:.0f}" for n, v in state.stats.return_stats().items())
         prompt_text = f"Stats: {stats}"

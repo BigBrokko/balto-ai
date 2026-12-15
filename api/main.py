@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from pydantic import BaseModel, Field
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
 
 from agent.agent import Stats
 from brain.brain import Brain
@@ -20,8 +21,12 @@ from brain.modules.recording import RecordingModule
 from brain.modules.reflection import ReflectionModule
 from brain.modules.interests import InterestsLearningModule, InterestsModule
 from brain.modules.reader import ReaderModule
+from brain.modules.body import BodyModule
+from brain.modules.navigation import NavigationModule
+from brain.modules.play import PlayModule
 from core.db import init_db, save_state, load_state, add_message
 from core.web import refresh_articles
+from core.world import WORLD_DIR, World
 from core.loop import SimState
 
 
@@ -29,6 +34,7 @@ MODEL = "qwen3.5:9b"
 READER_MODEL = "qwen3.5:4b"
 
 init_db()
+world = World.load()
 last_state = load_state()
 if last_state != {}:
     sim_state = SimState(last_state.get("tick", 0), last_state.get("day", 0))
@@ -43,10 +49,14 @@ else:
     sim_state = SimState()
     stats = Stats()
 
+saved_x, saved_y = last_state.get("x"), last_state.get("y")
+position = (saved_x, saved_y) if saved_x is not None and saved_y is not None and world.walkable((saved_x, saved_y)) else world.start
+
 brain = Brain(
-    state=BrainState(stats=stats),
+    state=BrainState(stats=stats, position=position, ball=world.ball_start or world.start),
     modules=[
         FeelingsModule(),
+        BodyModule(),
         AutopilotModule(),
         AttentionModule(),
         InterestsModule(ticks_in_day=sim_state.ticks_in_day),
@@ -55,7 +65,9 @@ brain = Brain(
         DecisionModule(MODEL),
         WriterModule(MODEL),
         ReaderModule(READER_MODEL),
+        NavigationModule(world),
         ActingModule(),
+        PlayModule(world),
         RecordingModule(),
         InterestsLearningModule(),
         PeopleLearningModule(MODEL),
@@ -65,7 +77,7 @@ brain = Brain(
 
 
 class Message(BaseModel):
-    user: str = Field(default="Anoniem", max_length=30)
+    user: str = Field(default="Anonymous", max_length=30)
     message: str = Field(min_length=1, max_length=500)
 
 TICK = 1
@@ -90,11 +102,7 @@ async def simulation_loop():
             output = await asyncio.to_thread(brain.step, sim_state.tick, sim_state.day)
             print(f"trace = {brain.state.trace}")
             print(f"output = {output}\n\n")
-            if output is None:
-                print("Balto deed deze tick niets (ongeldig antwoord), tick overgeslagen")
-                await asyncio.sleep(TICK)
-                continue
-            reply = output.get("reply")
+            reply = output.get("reply") if output else None
             if reply:
                 await asyncio.to_thread(
                     add_message,
@@ -113,7 +121,9 @@ async def simulation_loop():
                     "energy": current.energy,
                     "fullness": current.fullness,
                     "hydration": current.hydration,
-                    "excitement": current.excitement
+                    "excitement": current.excitement,
+                    "x": brain.state.position[0],
+                    "y": brain.state.position[1],
                 })
 
         except Exception:   # noqa: BLE001
@@ -133,6 +143,14 @@ app = FastAPI(lifespan=lifespan)
 @app.get("/")
 def read_root():
     return {"message": "Welcome to the Simulation API"}
+
+@app.get("/world")
+def read_world():
+    return world.data
+
+@app.get("/world/tiles.png")
+def read_world_tiles():
+    return FileResponse(WORLD_DIR / "tiles.png", media_type="image/png")
 
 @app.get("/simulation-state")
 def read_simulation_state():

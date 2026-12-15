@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationError
 from core.db import load_messages, mark_article_read, set_conversation_answered, set_message_to_seen
 
-Action = Literal["eat", "sleep", "drink", "skip", "read_message_board", "reply_to_message", "read_article"]
+Action = Literal["eat", "sleep", "drink", "skip", "read_message_board", "reply_to_message", "read_article", "play"]
 
 class Choice(BaseModel):
     reason: str = Field(description="Short reason for your choice")
@@ -36,6 +36,10 @@ class ReadArticleArgs(BaseModel):
     url: str = Field(min_length=1)
     summary: str = Field(min_length=1)
     rating: int = Field(ge=1, le=10)
+    reaction: str = ""
+    importance: int = Field(default=1, ge=1, le=10)
+
+class PlayArgs(BaseModel):
     importance: int = Field(default=1, ge=1, le=10)
 
 class ReplyToMessage(BaseModel):
@@ -103,15 +107,21 @@ def reply_to_message(user: str, text: str, importance: int):
         "reply": {"to": user, "message": text},
     }
 
-def read_article(article_id: int, title: str, source: str, url: str, summary: str, rating: int, importance: int):
-    """Read the article mentioned under Focus. Satisfies your curiosity."""
+def read_article(article_id: int, title: str, source: str, url: str, summary: str, rating: int, reaction: str, importance: int):
+    """Read the article mentioned under Focus on your phone. Satisfies your curiosity."""
     mark_article_read(article_id, summary, rating)
+    thought = f" Balto thought: {reaction}" if reaction else ""
     return {
-        "text": f"Balto read '{title}' ({source}): {summary}",
+        "text": f"Balto read '{title}' ({source}): {summary}{thought}",
         "importance": max(importance, 2 + rating // 3),
         "article": {"title": title, "source": source, "url": url, "rating": rating},
         "observation": f"You read an article. Your notes:\n<article>\n{title}: {summary}\n</article>",
+        "say": reaction,
     }
+
+def play(importance: int):
+    """Play with your ball. Great fun when you are bored, but it makes you a bit tired."""
+    return {"text": "Balto played with his ball", "importance": max(importance, 2)}
 
 EXECUTER = {
     "eat": (EatArgs, eat),
@@ -121,6 +131,7 @@ EXECUTER = {
     "read_message_board": (ReadMessageBoardArgs, read_message_board),
     "reply_to_message": (ReplyToMessage, reply_to_message),
     "read_article": (ReadArticleArgs, read_article),
+    "play": (PlayArgs, play),
     "skip": (SkipArgs, skip)
 }
 
@@ -132,6 +143,7 @@ EFFECTS = {
     "read_message_board": {"mood": 5, "excitement": 5},
     "reply_to_message": {"mood": 15, "excitement": 20},
     "read_article": {"mood": 5, "excitement": 25},
+    "play": {"mood": 10, "excitement": 40, "energy": -5},
     "skip":  {"mood": 0}
 }
 

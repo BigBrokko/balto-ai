@@ -22,8 +22,9 @@ class Brain:
         return self.state.result
 
     def snapshot(self) -> dict:
-        decision = self.state.decision
-        article = self.state.article
+        state = self.state
+        decision = state.decision
+        article = state.article
         return {
             "active": self.active,
             "trace": list(self.state.trace),
@@ -32,4 +33,13 @@ class Brain:
             "conversation_with": self.state.conversation_with,
             "decision": {"action": decision.action, "reason": decision.reason} if decision else None,
             "article": {"title": article["title"], "source": article["source"], "url": article["url"]} if article else None,
+            "world": {
+                "x": state.position[0],
+                "y": state.position[1],
+                "facing": state.facing,
+                "pose": "walk" if state.path else state.pose if state.pose_ticks else "idle",
+                "speech": state.speech,
+                "ball": {"x": state.ball[0], "y": state.ball[1]},
+                "steps": [list(step) for step in state.steps],
+            },
         }

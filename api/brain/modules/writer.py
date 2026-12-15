@@ -44,7 +44,7 @@ class WriterModule:
 
     def run(self, state: BrainState) -> bool:
         choice = state.decision
-        if choice is None or choice.action != "reply_to_message":
+        if choice is None or choice.action != "reply_to_message" or state.reply_text:
             return False
 
         user = state.conversation_with

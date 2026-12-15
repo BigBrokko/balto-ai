@@ -11,6 +11,16 @@ class BrainState:
     day: int = 0
     history: list[dict] = field(default_factory=list)
     last_read: tuple[int, int] | None = None
+    position: tuple[int, int] = (0, 0)
+    facing: str = "right"
+    path: list[tuple[int, int]] = field(default_factory=list)
+    pending: dict | None = None
+    pose: str = "idle"
+    pose_ticks: int = 0
+    speech: str | None = None
+    speech_ticks: int = 0
+    speech_queue: str | None = None
+    ball: tuple[int, int] = (0, 0)
 
     decision: Choice | None = None
     result: dict | None = None
@@ -24,6 +34,8 @@ class BrainState:
     bored: bool = False
     article: dict | None = None
     reading: dict | None = None
+    busy: bool = False
+    steps: list[tuple[int, int]] = field(default_factory=list)
 
     def start_tick(self, tick: int, day: int):
         self.tick = tick
@@ -40,6 +52,8 @@ class BrainState:
         self.bored = False
         self.article = None
         self.reading = None
+        self.busy = False
+        self.steps = []
 
     def remember(self, message: dict, max_size: int = 12):
         self.history.append(message)

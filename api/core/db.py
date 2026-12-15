@@ -53,7 +53,9 @@ def init_db():
                 energy FLOAT NOT NULL,
                 fullness FLOAT NOT NULL,
                 hydration FLOAT NOT NULL,
-                excitement FLOAT NOT NULL
+                excitement FLOAT NOT NULL,
+                x INTEGER,
+                y INTEGER
             )
         """)
         conn.execute("""
@@ -102,6 +104,8 @@ def init_db():
         if add_column_if_missing(conn, "message_board", "answered", "BOOL NOT NULL DEFAULT 0"):
             conn.execute("UPDATE message_board SET answered = read")
         add_column_if_missing(conn, "reflections", "until_event_id", "INTEGER NOT NULL DEFAULT 0")
+        add_column_if_missing(conn, "simulation_state", "x", "INTEGER")
+        add_column_if_missing(conn, "simulation_state", "y", "INTEGER")
 
 
 def add_column_if_missing(connection: sqlite3.Connection, table: str, column: str, definition: str) -> bool:
@@ -216,8 +220,8 @@ def save_state(state: dict):
     with db_lock, conn:
         conn.execute(
             """
-            INSERT INTO simulation_state (tick, day, mood, energy, fullness, hydration, excitement)
-            VALUES (:tick, :day, :mood, :energy, :fullness, :hydration, :excitement)
+            INSERT INTO simulation_state (tick, day, mood, energy, fullness, hydration, excitement, x, y)
+            VALUES (:tick, :day, :mood, :energy, :fullness, :hydration, :excitement, :x, :y)
             """,
             state,
         )
@@ -226,7 +230,7 @@ def save_state(state: dict):
 def load_state() -> dict:
     with db_lock:
         row = conn.execute("""
-            SELECT tick, day, mood, energy, fullness, hydration, excitement
+            SELECT tick, day, mood, energy, fullness, hydration, excitement, x, y
             FROM simulation_state
             ORDER BY id DESC
             LIMIT 1

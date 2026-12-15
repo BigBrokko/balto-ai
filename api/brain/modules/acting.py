@@ -1,4 +1,5 @@
 from agent.actions import EFFECTS, clean, execute
+from brain.modules.body import POSES
 from brain.state import BrainState
 
 
@@ -21,11 +22,18 @@ class ActingModule:
             arguments["url"] = state.article["url"]
             arguments["summary"] = state.reading["summary"]
             arguments["rating"] = state.reading["rating"]
+            arguments["reaction"] = state.reading.get("reaction", "")
         result = execute(choice.action, arguments)
         if result is None:
             return False
 
         state.stats.apply(EFFECTS[choice.action])
+        if choice.action in POSES:
+            state.pose, state.pose_ticks = POSES[choice.action]
+        reply = result.get("reply")
+        say = f"@{reply['to']} {reply['message']}" if reply else result.get("say")
+        if say:
+            state.speech_queue = say
         if result.get("observation"):
             state.remember({"role": "user", "content": result["observation"]})
         state.result = result
