@@ -13,7 +13,12 @@ from brain.modules.feelings import FeelingsModule
 from brain.modules.decision import DecisionModule
 from brain.modules.acting import ActingModule
 from brain.modules.memory import MemoryModule
-from core.db import init_db, store_event, save_state, load_state, add_message
+from brain.modules.attention import AttentionModule
+from brain.modules.writer import WriterModule
+from brain.modules.people import PeopleLearningModule, PeopleModule
+from brain.modules.recording import RecordingModule
+from brain.modules.reflection import ReflectionModule
+from core.db import init_db, save_state, load_state, add_message
 from core.loop import SimState
 
 
@@ -39,9 +44,15 @@ brain = Brain(
     modules=[
         FeelingsModule(),
         AutopilotModule(),
+        AttentionModule(),
+        PeopleModule(),
         MemoryModule(ticks_in_day=sim_state.ticks_in_day),
         DecisionModule(MODEL),
+        WriterModule(MODEL),
         ActingModule(),
+        RecordingModule(),
+        PeopleLearningModule(MODEL),
+        ReflectionModule(MODEL),
     ],
 )
 
@@ -51,6 +62,7 @@ class Message(BaseModel):
     message: str = Field(min_length=1, max_length=500)
 
 TICK = 1
+WS_INTERVAL = 0.25
 
 async def simulation_loop():
     while True:
@@ -63,13 +75,6 @@ async def simulation_loop():
                 print("Balto deed deze tick niets (ongeldig antwoord), tick overgeslagen")
                 await asyncio.sleep(TICK)
                 continue
-            await asyncio.to_thread(
-                store_event,
-                str(output.get("text")),
-                sim_state.tick,
-                sim_state.day,
-                int(output.get("importance", 1)),
-            )
             reply = output.get("reply")
             if reply:
                 await asyncio.to_thread(
@@ -119,7 +124,8 @@ def get_simulation_state():
         "day": sim_state.day,
         "ticks_in_day": sim_state.ticks_in_day,
         "tick_duration": sim_state.tick_duration,
-        "stats": brain.state.stats.return_stats()
+        "stats": brain.state.stats.return_stats(),
+        "brain": brain.snapshot(),
     }
 
 @app.websocket("/ws")
@@ -128,7 +134,7 @@ async def websocket_endpoint(websocket: WebSocket):
     try:
         while True:
             await websocket.send_json(get_simulation_state())
-            await asyncio.sleep(TICK)
+            await asyncio.sleep(WS_INTERVAL)
     except WebSocketDisconnect:
         print("Client disconnected")
 

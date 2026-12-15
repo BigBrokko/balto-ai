@@ -31,3 +31,19 @@ def test_trace_when_autopilot_acts():
     brain.step(tick=1, day=0)
     assert brain.state.trace == ["feelings", "autopilot", "actions"]
     assert brain.state.result is not None
+
+def test_start_tick_clears_per_tick_fields():
+    state = BrainState(stats=Stats())
+    state.focus = "iets van vorige tick"
+    state.memories = ["oude herinnering"]
+    state.conversation_with = "Mark"
+    state.conversation = [{"id": 1}]
+    state.person = {"summary": "oud"}
+
+    state.start_tick(tick=1, day=0)
+
+    assert state.focus is None
+    assert state.memories == []
+    assert state.conversation_with is None
+    assert state.conversation == []
+    assert state.person is None

@@ -1,7 +1,7 @@
 import ollama
 from pydantic import ValidationError
 
-from agent.actions import Choice, tools_to_prompt
+from agent.actions import Choice, clean, tools_to_prompt
 from agent.agent import PROMPT_TEMPLATE
 from brain.state import BrainState
 
@@ -18,6 +18,10 @@ class DecisionModule:
             return False
         stats = ", ".join(f"{n}: {v:.0f}" for n, v in state.stats.return_stats().items())
         prompt_text = f"Stats: {stats}"
+        if state.focus:
+            prompt_text += f"\n\nFocus: {state.focus}"
+        if state.person:
+            prompt_text += f"\n\n<person>\n{clean(state.person['summary'])}\n</person>"
         if state.memories:
             remembered = "\n".join(f"- {m}" for m in state.memories)
             prompt_text += f"\n\n<memories>\n{remembered}\n</memories>"

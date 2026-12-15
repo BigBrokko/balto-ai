@@ -39,7 +39,8 @@ def init_db():
                 tick INTEGER NOT NULL,
                 text TEXT NOT NULL,
                 importance INTEGER NOT NULL,
-                embedding BLOB NOT NULL
+                embedding BLOB NOT NULL,
+                until_event_id INTEGER NOT NULL DEFAULT 0
             )
         """)
         conn.execute("""
@@ -63,9 +64,31 @@ def init_db():
                 tick INTEGER NOT NULL,
                 user TEXT NOT NULL,
                 message TEXT NOT NULL,
-                read BOOL NOT NULL DEFAULT 0
+                read BOOL NOT NULL DEFAULT 0,
+                answered BOOL NOT NULL DEFAULT 0
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS people (
+                name TEXT PRIMARY KEY,
+                summary TEXT NOT NULL DEFAULT '',
+                times_talked INTEGER NOT NULL DEFAULT 0,
+                first_seen_day INTEGER NOT NULL,
+                last_seen_day INTEGER NOT NULL,
+                last_seen_tick INTEGER NOT NULL
+            )
+        """)
+        if add_column_if_missing(conn, "message_board", "answered", "BOOL NOT NULL DEFAULT 0"):
+            conn.execute("UPDATE message_board SET answered = read")
+        add_column_if_missing(conn, "reflections", "until_event_id", "INTEGER NOT NULL DEFAULT 0")
+
+
+def add_column_if_missing(connection: sqlite3.Connection, table: str, column: str, definition: str) -> bool:
+    columns = {row[1] for row in connection.execute(f"PRAGMA table_info({table})")}
+    if column in columns:
+        return False
+    connection.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    return True
 
 
 # ---------- embeddings ----------
@@ -97,16 +120,50 @@ def store_event(text: str, tick: int, day: int, importance: int):
         )
 
 
-def store_reflection(text: str, tick: int, day: int, importance: int):
+def store_reflection(text: str, tick: int, day: int, importance: int, until_event_id: int):
     embedding = embed_text(text)
     with db_lock, conn:
         conn.execute(
             """
-            INSERT INTO reflections (day, tick, text, importance, embedding)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO reflections (day, tick, text, importance, embedding, until_event_id)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (day, tick, text, importance, to_blob(embedding)),
+            (day, tick, text, importance, to_blob(embedding), until_event_id),
         )
+
+
+def last_reflected_event_id() -> int:
+    with db_lock:
+        row = conn.execute("SELECT COALESCE(MAX(until_event_id), 0) FROM reflections").fetchone()
+    return int(row[0])
+
+
+def load_events_since(event_id: int, limit: int = 1000) -> list[dict]:
+    with db_lock:
+        rows = conn.execute(
+            """
+            SELECT id, event_data AS text, importance FROM events
+            WHERE id > ?
+            ORDER BY id ASC
+            LIMIT ?
+            """,
+            (event_id, limit),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def load_reflections(limit: int = 100) -> list[dict]:
+    with db_lock:
+        rows = conn.execute(
+            """
+            SELECT text, importance, tick, day, embedding
+            FROM reflections
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [{**dict(row), "embedding": from_blob(row["embedding"])} for row in rows]
 
 
 def load_context() -> list[dict]:
@@ -188,6 +245,26 @@ def add_message(day: int, tick: int, user: str, text: str, read: bool = False) -
     return dict(row)
 
 
+def load_open_conversations() -> list[dict]:
+    with db_lock:
+        rows = conn.execute(
+            """
+            SELECT id, timestamp, day, tick, user, message FROM message_board
+            WHERE read = 1 AND answered = 0 AND user != 'Balto'
+            ORDER BY id ASC
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def set_conversation_answered(user: str):
+    with db_lock, conn:
+        conn.execute(
+            "UPDATE message_board SET answered = 1 WHERE user = ? AND read = 1 AND answered = 0",
+            (user,),
+        )
+
+
 def set_message_to_seen(ids: tuple[int, ...]):
     if not ids:
         return
@@ -196,6 +273,36 @@ def set_message_to_seen(ids: tuple[int, ...]):
         conn.execute(
             f"UPDATE message_board SET read = 1 WHERE id IN ({placeholders})",
             tuple(ids),
+        )
+
+
+# ---------- people ----------
+
+def load_person(name: str) -> dict | None:
+    with db_lock:
+        row = conn.execute(
+            """
+            SELECT name, summary, times_talked, first_seen_day, last_seen_day, last_seen_tick
+            FROM people WHERE name = ?
+            """,
+            (name,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def save_person(name: str, summary: str, day: int, tick: int):
+    with db_lock, conn:
+        conn.execute(
+            """
+            INSERT INTO people (name, summary, times_talked, first_seen_day, last_seen_day, last_seen_tick)
+            VALUES (?, ?, 1, ?, ?, ?)
+            ON CONFLICT(name) DO UPDATE SET
+                summary = excluded.summary,
+                times_talked = times_talked + 1,
+                last_seen_day = excluded.last_seen_day,
+                last_seen_tick = excluded.last_seen_tick
+            """,
+            (name, summary, day, day, tick),
         )
 
 

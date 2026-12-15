@@ -11,19 +11,28 @@ class BrainState:
     day: int = 0
     history: list[dict] = field(default_factory=list)
 
-    # Per tick: wordt aan het begin van elke tick leeggemaakt
     decision: Choice | None = None
     result: dict | None = None
     trace: list[str] = field(default_factory=list)
     focus: str | None = None
     memories: list[str] = field(default_factory=list)
-    
+    reply_text: str | None = None
+    conversation_with: str | None = None
+    conversation: list[dict] = field(default_factory=list)
+    person: dict | None = None
+
     def start_tick(self, tick: int, day: int):
         self.tick = tick
         self.day = day
         self.decision = None
         self.result = None
         self.trace = []
+        self.focus = None
+        self.memories = []
+        self.reply_text = None
+        self.conversation_with = None
+        self.conversation = []
+        self.person = None
 
     def remember(self, message: dict, max_size: int = 12):
         self.history.append(message)

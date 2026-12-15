@@ -11,6 +11,9 @@ class ActingModule:
             return False
 
         arguments = choice.model_dump(exclude={"reason", "action"}, exclude_none=True)
+        if choice.action == "reply_to_message":
+            arguments["user"] = state.conversation_with
+            arguments["text"] = state.reply_text
         result = execute(choice.action, arguments)
         if result is None:
             return False

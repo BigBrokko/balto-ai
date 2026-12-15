@@ -1,21 +1,13 @@
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
-from core.db import load_messages, set_message_to_seen, add_message
+from core.db import load_messages, set_conversation_answered, set_message_to_seen
 
 Action = Literal["eat", "sleep", "drink", "skip", "read_message_board", "reply_to_message"]
 
 class Choice(BaseModel):
     reason: str = Field(description="Short reason for your choice")
     action: Action
-    user: str | None = Field(
-        default=None,
-        description="Only for reply_to_message: the name of the visitor who wrote the message you reply to. Never your own name.",
-    )
-    text: str | None = Field(
-        default=None,
-        description="Only for reply_to_message: your reply, in Dutch only, without a translation.",
-    )
     importance: int = Field(default=1, ge=1, le=10, description="How important this action is, from 1 (routine) to 10 (very important)")
 
 class TalkArgs(BaseModel):
@@ -94,10 +86,11 @@ def read_message_board(importance: int):
     }
 
 def reply_to_message(user: str, text: str, importance: int):
-    """Reply to a visitor whose message you just read on the messageboard."""
+    """Reply to the visitor you are talking with (see Focus)."""
+    set_conversation_answered(user)
     return {
         "text": f"Balto replied to {user}: {text}",
-        "importance": importance,
+        "importance": max(importance, 5),
         "reply": {"to": user, "message": text},
     }
 

@@ -1,7 +1,7 @@
 import math
 
 from brain.state import BrainState
-from core.db import embed_text, load_memories
+from core.db import embed_text, load_memories, load_reflections
 
 
 def cosine_similarity(a: list[float], b: list[float]) -> float:
@@ -17,14 +17,6 @@ def recency(age_in_ticks: int, decay: float = 0.999) -> float:
     return decay ** max(age_in_ticks, 0)
 
 
-def last_observation(state: BrainState) -> str | None:
-    """Tijdelijk (tot stap 4): het laatste wat Balto meemaakte, zoals berichten die hij las."""
-    for message in reversed(state.history):
-        if message["role"] == "user" and not message["content"].startswith("Stats:"):
-            return message["content"]
-    return None
-
-
 class MemoryModule:
     name = "memory"
 
@@ -38,7 +30,7 @@ class MemoryModule:
         if state.decision is not None:
             return False
 
-        query = state.focus or last_observation(state)
+        query = state.focus
         if not query:
             return False
 
@@ -48,7 +40,7 @@ class MemoryModule:
 
         now = state.day * self.ticks_in_day + state.tick
         scored: list[tuple[float, str]] = []
-        for memory in load_memories():
+        for memory in load_memories() + load_reflections():
             age = now - (memory["day"] * self.ticks_in_day + memory["tick"])
             score = (
                 recency(age)
