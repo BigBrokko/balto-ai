@@ -29,7 +29,7 @@ export default function EventsPanel({ initialEvents }: { initialEvents: SimEvent
   const ordered = [...events].reverse(); // oudste boven, nieuwste onder
 
   return (
-    <section className="flex min-h-0 flex-col rounded-lg border-2 border-black p-4">
+    <section className="flex min-h-0 flex-1 flex-col rounded-lg border-2 border-black p-4">
       <h2 className="mb-4 font-bold">Events</h2>
 
       <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">

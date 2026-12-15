@@ -1,45 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-type SimState = {
-  tick: number;
-  day: number;
-  stats: Record<string, number>; // waarden 0–100
-};
-
-function getWsUrl() {
-  if (process.env.NEXT_PUBLIC_WS_URL) return process.env.NEXT_PUBLIC_WS_URL;
-  const proto = window.location.protocol === "https:" ? "wss" : "ws";
-  return `${proto}://${window.location.hostname}:8001/ws`;
-}
+import { useSimulation } from "@/components/SimulationProvider";
 
 export default function StatsPanel() {
-  const [state, setState] = useState<SimState | null>(null);
-  const [connected, setConnected] = useState(false);
-
-  useEffect(() => {
-    let ws: WebSocket;
-    let retry: ReturnType<typeof setTimeout>;
-    let stopped = false;
-
-    const connect = () => {
-      ws = new WebSocket(getWsUrl());
-      ws.onopen = () => setConnected(true);
-      ws.onmessage = (e) => setState(JSON.parse(e.data));
-      ws.onclose = () => {
-        setConnected(false);
-        if (!stopped) retry = setTimeout(connect, 2000); // opnieuw verbinden
-      };
-    };
-
-    connect();
-    return () => {
-      stopped = true;
-      clearTimeout(retry);
-      ws.close();
-    };
-  }, []);
+  const { state, connected } = useSimulation();
 
   return (
     <section className="flex flex-col rounded-lg border-2 border-black p-4">

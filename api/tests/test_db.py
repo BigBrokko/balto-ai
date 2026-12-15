@@ -1,6 +1,8 @@
+import sqlite3
+
 import pytest
 
-from core.db import embed_text, from_blob, to_blob
+from core.db import add_column_if_missing, embed_text, from_blob, to_blob
 
 
 def test_blob_roundtrip():
@@ -19,3 +21,13 @@ def test_embedding_roundtrip():
 
     assert len(restored) == len(embedding)
     assert restored == pytest.approx(embedding, rel=1e-6)
+
+def test_add_column_if_missing_is_safe_to_repeat():
+    connection = sqlite3.connect(":memory:")
+    connection.execute("CREATE TABLE message_board (id INTEGER PRIMARY KEY, user TEXT)")
+
+    assert add_column_if_missing(connection, "message_board", "answered", "BOOL NOT NULL DEFAULT 0") is True
+    assert add_column_if_missing(connection, "message_board", "answered", "BOOL NOT NULL DEFAULT 0") is False
+
+    columns = [row[1] for row in connection.execute("PRAGMA table_info(message_board)")]
+    assert columns == ["id", "user", "answered"]
