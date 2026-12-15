@@ -70,6 +70,7 @@ def test_snapshot_describes_the_tick():
         "focus": "food",
         "conversation_with": None,
         "decision": {"action": "eat", "reason": "honger"},
+        "article": None,
     }
 
 

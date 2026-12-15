@@ -38,6 +38,7 @@ class AttentionModule:
             return True
 
         if state.stats.excitement < BORED:
+            state.bored = True
             state.focus = "You are bored and want something to do."
             return True
 

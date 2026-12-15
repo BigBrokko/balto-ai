@@ -7,6 +7,7 @@ dependencies = [
     "websockets>=17.4",
     "fastapi[standard]>=0.115.0",
     "fastapi==0.165.0",
+    "httpx>=0.28",
 ]
 
 [dependency-groups]

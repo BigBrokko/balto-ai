@@ -10,6 +10,7 @@ class BrainState:
     tick: int = 0
     day: int = 0
     history: list[dict] = field(default_factory=list)
+    last_read: tuple[int, int] | None = None
 
     decision: Choice | None = None
     result: dict | None = None
@@ -20,6 +21,9 @@ class BrainState:
     conversation_with: str | None = None
     conversation: list[dict] = field(default_factory=list)
     person: dict | None = None
+    bored: bool = False
+    article: dict | None = None
+    reading: dict | None = None
 
     def start_tick(self, tick: int, day: int):
         self.tick = tick
@@ -33,6 +37,9 @@ class BrainState:
         self.conversation_with = None
         self.conversation = []
         self.person = None
+        self.bored = False
+        self.article = None
+        self.reading = None
 
     def remember(self, message: dict, max_size: int = 12):
         self.history.append(message)

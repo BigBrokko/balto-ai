@@ -78,6 +78,27 @@ def init_db():
                 last_seen_tick INTEGER NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS articles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                url TEXT UNIQUE NOT NULL,
+                title TEXT NOT NULL,
+                source TEXT NOT NULL,
+                text TEXT,
+                summary TEXT,
+                rating INTEGER,
+                embedding BLOB NOT NULL,
+                fetched_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                read_at DATETIME
+            )
+        """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS interests (
+                topic TEXT PRIMARY KEY,
+                weight REAL NOT NULL,
+                embedding BLOB NOT NULL
+            )
+        """)
         if add_column_if_missing(conn, "message_board", "answered", "BOOL NOT NULL DEFAULT 0"):
             conn.execute("UPDATE message_board SET answered = read")
         add_column_if_missing(conn, "reflections", "until_event_id", "INTEGER NOT NULL DEFAULT 0")
@@ -303,6 +324,74 @@ def save_person(name: str, summary: str, day: int, tick: int):
                 last_seen_tick = excluded.last_seen_tick
             """,
             (name, summary, day, day, tick),
+        )
+
+
+# ---------- articles ----------
+
+def article_exists(url: str) -> bool:
+    with db_lock:
+        row = conn.execute("SELECT 1 FROM articles WHERE url = ?", (url,)).fetchone()
+    return row is not None
+
+
+def add_article(url: str, title: str, source: str, text: str) -> bool:
+    if article_exists(url):
+        return False
+    embedding = embed_text(title)
+    with db_lock, conn:
+        cur = conn.execute(
+            """
+            INSERT OR IGNORE INTO articles (url, title, source, text, embedding)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (url, title, source, text, to_blob(embedding)),
+        )
+    return cur.rowcount == 1
+
+
+def load_unread_articles(limit: int = 50) -> list[dict]:
+    with db_lock:
+        rows = conn.execute(
+            """
+            SELECT id, url, title, source, text, embedding FROM articles
+            WHERE read_at IS NULL AND text IS NOT NULL
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [{**dict(row), "embedding": from_blob(row["embedding"])} for row in rows]
+
+
+def mark_article_read(article_id: int, summary: str, rating: int):
+    with db_lock, conn:
+        conn.execute(
+            """
+            UPDATE articles
+            SET summary = ?, rating = ?, text = NULL, read_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (summary, rating, article_id),
+        )
+
+
+# ---------- interests ----------
+
+def load_interests() -> list[dict]:
+    with db_lock:
+        rows = conn.execute("SELECT topic, weight, embedding FROM interests ORDER BY weight DESC").fetchall()
+    return [{**dict(row), "embedding": from_blob(row["embedding"])} for row in rows]
+
+
+def save_interest(topic: str, weight: float, embedding: list[float]):
+    with db_lock, conn:
+        conn.execute(
+            """
+            INSERT INTO interests (topic, weight, embedding) VALUES (?, ?, ?)
+            ON CONFLICT(topic) DO UPDATE SET weight = excluded.weight
+            """,
+            (topic, weight, to_blob(embedding)),
         )
 
 

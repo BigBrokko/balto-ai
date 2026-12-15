@@ -18,11 +18,15 @@ from brain.modules.writer import WriterModule
 from brain.modules.people import PeopleLearningModule, PeopleModule
 from brain.modules.recording import RecordingModule
 from brain.modules.reflection import ReflectionModule
+from brain.modules.interests import InterestsLearningModule, InterestsModule
+from brain.modules.reader import ReaderModule
 from core.db import init_db, save_state, load_state, add_message
+from core.web import refresh_articles
 from core.loop import SimState
 
 
 MODEL = "qwen3.5:9b"
+READER_MODEL = "qwen3.5:4b"
 
 init_db()
 last_state = load_state()
@@ -45,12 +49,15 @@ brain = Brain(
         FeelingsModule(),
         AutopilotModule(),
         AttentionModule(),
+        InterestsModule(ticks_in_day=sim_state.ticks_in_day),
         PeopleModule(),
         MemoryModule(ticks_in_day=sim_state.ticks_in_day),
         DecisionModule(MODEL),
         WriterModule(MODEL),
+        ReaderModule(READER_MODEL),
         ActingModule(),
         RecordingModule(),
+        InterestsLearningModule(),
         PeopleLearningModule(MODEL),
         ReflectionModule(MODEL),
     ],
@@ -63,6 +70,18 @@ class Message(BaseModel):
 
 TICK = 1
 WS_INTERVAL = 0.25
+FEED_INTERVAL = 30 * 60
+
+
+async def feed_loop():
+    while True:
+        try:
+            added = await asyncio.to_thread(refresh_articles)
+            print(f"{added} nieuwe artikelen op Balto's leeslijst")
+        except Exception:   # noqa: BLE001
+            traceback.print_exc()
+        await asyncio.sleep(FEED_INTERVAL)
+
 
 async def simulation_loop():
     while True:
@@ -104,9 +123,10 @@ async def simulation_loop():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    task = asyncio.create_task(simulation_loop())
+    tasks = [asyncio.create_task(simulation_loop()), asyncio.create_task(feed_loop())]
     yield
-    task.cancel()
+    for task in tasks:
+        task.cancel()
 
 app = FastAPI(lifespan=lifespan)
 

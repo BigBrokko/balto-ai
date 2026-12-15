@@ -1,9 +1,9 @@
 from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationError
-from core.db import load_messages, set_conversation_answered, set_message_to_seen
+from core.db import load_messages, mark_article_read, set_conversation_answered, set_message_to_seen
 
-Action = Literal["eat", "sleep", "drink", "skip", "read_message_board", "reply_to_message"]
+Action = Literal["eat", "sleep", "drink", "skip", "read_message_board", "reply_to_message", "read_article"]
 
 class Choice(BaseModel):
     reason: str = Field(description="Short reason for your choice")
@@ -28,6 +28,15 @@ class SkipArgs(BaseModel):
 
 class ReadMessageBoardArgs(BaseModel):
     importance: int = Field(default=1, ge=1, le=10, description="The importance of the action, from 1 to 10, where 10 is the most important")
+
+class ReadArticleArgs(BaseModel):
+    article_id: int
+    title: str = Field(min_length=1)
+    source: str = Field(min_length=1)
+    url: str = Field(min_length=1)
+    summary: str = Field(min_length=1)
+    rating: int = Field(ge=1, le=10)
+    importance: int = Field(default=1, ge=1, le=10)
 
 class ReplyToMessage(BaseModel):
     user: str = Field(min_length=1, description="The name of the visitor you reply to")
@@ -94,6 +103,16 @@ def reply_to_message(user: str, text: str, importance: int):
         "reply": {"to": user, "message": text},
     }
 
+def read_article(article_id: int, title: str, source: str, url: str, summary: str, rating: int, importance: int):
+    """Read the article mentioned under Focus. Satisfies your curiosity."""
+    mark_article_read(article_id, summary, rating)
+    return {
+        "text": f"Balto read '{title}' ({source}): {summary}",
+        "importance": max(importance, 2 + rating // 3),
+        "article": {"title": title, "source": source, "url": url, "rating": rating},
+        "observation": f"You read an article. Your notes:\n<article>\n{title}: {summary}\n</article>",
+    }
+
 EXECUTER = {
     "eat": (EatArgs, eat),
     "sleep": (SleepArgs, sleep),
@@ -101,6 +120,7 @@ EXECUTER = {
     #"talk": (TalkArgs, talk),
     "read_message_board": (ReadMessageBoardArgs, read_message_board),
     "reply_to_message": (ReplyToMessage, reply_to_message),
+    "read_article": (ReadArticleArgs, read_article),
     "skip": (SkipArgs, skip)
 }
 
@@ -111,6 +131,7 @@ EFFECTS = {
     #"talk":  {"mood": 5, "excitement": 10},
     "read_message_board": {"mood": 5, "excitement": 5},
     "reply_to_message": {"mood": 15, "excitement": 20},
+    "read_article": {"mood": 5, "excitement": 25},
     "skip":  {"mood": 0}
 }
 

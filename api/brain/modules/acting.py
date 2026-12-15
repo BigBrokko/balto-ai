@@ -1,4 +1,4 @@
-from agent.actions import EFFECTS, execute
+from agent.actions import EFFECTS, clean, execute
 from brain.state import BrainState
 
 
@@ -14,6 +14,13 @@ class ActingModule:
         if choice.action == "reply_to_message":
             arguments["user"] = state.conversation_with
             arguments["text"] = state.reply_text
+        if choice.action == "read_article" and state.article and state.reading:
+            arguments["article_id"] = state.article["id"]
+            arguments["title"] = clean(state.article["title"])
+            arguments["source"] = state.article["source"]
+            arguments["url"] = state.article["url"]
+            arguments["summary"] = state.reading["summary"]
+            arguments["rating"] = state.reading["rating"]
         result = execute(choice.action, arguments)
         if result is None:
             return False

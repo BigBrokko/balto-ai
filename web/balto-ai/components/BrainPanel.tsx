@@ -17,7 +17,8 @@ const NODES: BrainNode[] = [
   { id: "autopilot", label: "Autopilot", x: 285, y: 80, ai: false },
   { id: "writer", label: "Writer", x: 68, y: 138, ai: true },
   { id: "feelings", label: "Feelings", x: 200, y: 150 },
-  { id: "interests", label: "Interests", x: 320, y: 132, planned: true },
+  { id: "interests", label: "Interests", x: 320, y: 132, ai: false },
+  { id: "reader", label: "Reader", x: 262, y: 192, ai: true },
   { id: "knowledge", label: "Knowledge", x: 82, y: 210, ai: true },
   { id: "wants", label: "Wants", x: 330, y: 205, planned: true },
   { id: "memory", label: "Memory", x: 132, y: 258 },
@@ -136,6 +137,16 @@ export default function BrainPanel() {
         </dd>
         <dt className="font-semibold">Gesprek met</dt>
         <dd className="truncate">{brain?.conversation_with ?? "—"}</dd>
+        <dt className="font-semibold">Leest</dt>
+        <dd className="truncate">
+          {brain?.article ? (
+            <a href={brain.article.url} target="_blank" rel="noopener noreferrer" className="underline">
+              {brain.article.title} ({brain.article.source})
+            </a>
+          ) : (
+            "—"
+          )}
+        </dd>
       </dl>
 
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">

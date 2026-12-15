@@ -9,6 +9,7 @@ export type BrainSnapshot = {
   focus: string | null;
   conversation_with: string | null;
   decision: { action: string; reason: string } | null;
+  article?: { title: string; source: string; url: string } | null;
 };
 
 export type SimState = {

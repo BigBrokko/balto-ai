@@ -43,6 +43,7 @@ def test_focus_when_bored(board):
 
     assert state.focus is not None
     assert "bored" in state.focus
+    assert state.bored is True
 
 
 def test_open_conversation_comes_first(board):

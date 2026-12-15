@@ -23,6 +23,7 @@ class Brain:
 
     def snapshot(self) -> dict:
         decision = self.state.decision
+        article = self.state.article
         return {
             "active": self.active,
             "trace": list(self.state.trace),
@@ -30,4 +31,5 @@ class Brain:
             "focus": self.state.focus,
             "conversation_with": self.state.conversation_with,
             "decision": {"action": decision.action, "reason": decision.reason} if decision else None,
+            "article": {"title": article["title"], "source": article["source"], "url": article["url"]} if article else None,
         }
