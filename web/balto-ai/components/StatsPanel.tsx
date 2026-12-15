@@ -10,7 +10,7 @@ export default function StatsPanel() {
       <div className="mb-6 flex items-center justify-between">
         <h2 className="font-bold">Stats</h2>
         <span className={`text-xs ${connected ? "text-green-600" : "text-red-600"}`}>
-          {connected ? `● dag ${state?.day ?? "-"} · tick ${state?.tick ?? "-"}` : "● geen verbinding"}
+          {connected ? `● day ${state?.day ?? "-"} · tick ${state?.tick ?? "-"}` : "● offline"}
         </span>
       </div>
 

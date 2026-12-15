@@ -14,6 +14,8 @@ class AutopilotModule:
     name = "autopilot"
 
     def run(self, state: BrainState) -> bool:
+        if state.busy:
+            return False
         stats = state.stats.return_stats()
         urgent = {stat: stats[stat] for stat in NEEDS if stats[stat] < CRITICAL}
         if not urgent:

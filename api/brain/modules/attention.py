@@ -13,7 +13,7 @@ class AttentionModule:
         self._attempts: dict[str, int] = {}
 
     def run(self, state: BrainState) -> bool:
-        if state.decision is not None:
+        if state.busy or state.decision is not None:
             return False
 
         conversation = self._next_conversation()

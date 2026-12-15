@@ -10,11 +10,23 @@ export type BrainSnapshot = {
   conversation_with: string | null;
   decision: { action: string; reason: string } | null;
   article?: { title: string; source: string; url: string } | null;
+  world?: WorldSnapshot;
+};
+
+export type WorldSnapshot = {
+  x: number;
+  y: number;
+  facing: "left" | "right";
+  pose: string;
+  speech: string | null;
+  ball?: { x: number; y: number };
+  steps?: [number, number][];
 };
 
 export type SimState = {
   tick: number;
   day: number;
+  ticks_in_day?: number;
   stats: Record<string, number>; // waarden 0–100
   brain?: BrainSnapshot;
 };

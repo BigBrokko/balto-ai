@@ -15,16 +15,16 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Ongeldige JSON" }, { status: 400 });
+    return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
   const { user, message } = (body ?? {}) as { user?: unknown; message?: unknown };
-  const name = typeof user === "string" && user.trim() ? user.trim() : "anoniem";
+  const name = typeof user === "string" && user.trim() ? user.trim() : "Anonymous";
   const text = typeof message === "string" ? message.trim() : "";
 
-  if (!text) return Response.json({ error: "Bericht mag niet leeg zijn" }, { status: 400 });
+  if (!text) return Response.json({ error: "Message can't be empty" }, { status: 400 });
   if (name.length > MAX_NAME || text.length > MAX_MESSAGE) {
-    return Response.json({ error: "Naam of bericht is te lang" }, { status: 400 });
+    return Response.json({ error: "Name or message is too long" }, { status: 400 });
   }
 
   try {
@@ -35,10 +35,10 @@ export async function POST(request: Request) {
       cache: "no-store",
     });
     if (!res.ok) {
-      return Response.json({ error: `API gaf ${res.status}` }, { status: 502 });
+      return Response.json({ error: `API returned ${res.status}` }, { status: 502 });
     }
     return Response.json(await res.json(), { status: 201 });
   } catch {
-    return Response.json({ error: "Balto's API is niet bereikbaar" }, { status: 502 });
+    return Response.json({ error: "Balto's API is unreachable" }, { status: 502 });
   }
 }
