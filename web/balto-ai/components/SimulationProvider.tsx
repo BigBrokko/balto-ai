@@ -10,7 +10,16 @@ export type BrainSnapshot = {
   conversation_with: string | null;
   decision: { action: string; reason: string } | null;
   article?: { title: string; source: string; url: string } | null;
+  want?: string | null;
+  wants?: Want[];
   world?: WorldSnapshot;
+};
+
+export type Want = {
+  description: string;
+  progress: number;
+  target: number;
+  status: "active" | "done" | "expired";
 };
 
 export type WorldSnapshot = {
@@ -21,6 +30,7 @@ export type WorldSnapshot = {
   speech: string | null;
   ball?: { x: number; y: number };
   steps?: [number, number][];
+  celebrating?: boolean;
 };
 
 export type SimState = {

@@ -3,6 +3,7 @@ from pydantic import ValidationError
 
 from agent.actions import Choice, clean, tools_to_prompt
 from agent.agent import PROMPT_TEMPLATE
+from brain.modules.wants import describe
 from brain.state import BrainState
 
 
@@ -22,6 +23,9 @@ class DecisionModule:
             prompt_text += f"\n\nFocus: {state.focus}"
         if state.person:
             prompt_text += f"\n\n<person>\n{clean(state.person['summary'])}\n</person>"
+        if state.wants:
+            goals = "\n".join(f"- {describe(w)}" for w in state.wants)
+            prompt_text += f"\n\n<wants>\n{goals}\n</wants>"
         if state.memories:
             remembered = "\n".join(f"- {m}" for m in state.memories)
             prompt_text += f"\n\n<memories>\n{remembered}\n</memories>"

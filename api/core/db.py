@@ -101,6 +101,19 @@ def init_db():
                 embedding BLOB NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS wants (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                description TEXT NOT NULL,
+                action TEXT NOT NULL,
+                about TEXT,
+                about_embedding BLOB,
+                target INTEGER NOT NULL,
+                progress INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'active',
+                day INTEGER NOT NULL
+            )
+        """)
         if add_column_if_missing(conn, "message_board", "answered", "BOOL NOT NULL DEFAULT 0"):
             conn.execute("UPDATE message_board SET answered = read")
         add_column_if_missing(conn, "reflections", "until_event_id", "INTEGER NOT NULL DEFAULT 0")
@@ -329,6 +342,64 @@ def save_person(name: str, summary: str, day: int, tick: int):
             """,
             (name, summary, day, day, tick),
         )
+
+
+def load_people(limit: int = 3) -> list[dict]:
+    with db_lock:
+        rows = conn.execute(
+            """
+            SELECT name, summary FROM people
+            ORDER BY last_seen_day DESC, last_seen_tick DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+# ---------- wants ----------
+
+def _want(row: sqlite3.Row) -> dict:
+    want = dict(row)
+    want["about_embedding"] = from_blob(row["about_embedding"]) if row["about_embedding"] else None
+    return want
+
+
+def add_want(description: str, action: str, about: str | None, target: int, day: int, about_embedding: list[float] | None):
+    with db_lock, conn:
+        conn.execute(
+            """
+            INSERT INTO wants (description, action, about, about_embedding, target, day)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (description, action, about, to_blob(about_embedding) if about_embedding else None, target, day),
+        )
+
+
+def load_active_wants() -> list[dict]:
+    with db_lock:
+        rows = conn.execute("SELECT * FROM wants WHERE status = 'active' ORDER BY id").fetchall()
+    return [_want(row) for row in rows]
+
+
+def load_wants_of_day(day: int) -> list[dict]:
+    with db_lock:
+        rows = conn.execute("SELECT * FROM wants WHERE day = ? ORDER BY id", (day,)).fetchall()
+    return [_want(row) for row in rows]
+
+
+def update_want(want_id: int, progress: int, status: str):
+    with db_lock, conn:
+        conn.execute("UPDATE wants SET progress = ?, status = ? WHERE id = ?", (progress, status, want_id))
+
+
+def expire_wants(before_day: int) -> list[str]:
+    with db_lock, conn:
+        rows = conn.execute(
+            "SELECT description FROM wants WHERE status = 'active' AND day < ?", (before_day,)
+        ).fetchall()
+        conn.execute("UPDATE wants SET status = 'expired' WHERE status = 'active' AND day < ?", (before_day,))
+    return [row["description"] for row in rows]
 
 
 # ---------- articles ----------

@@ -108,7 +108,7 @@ def reply_to_message(user: str, text: str, importance: int):
     }
 
 def read_article(article_id: int, title: str, source: str, url: str, summary: str, rating: int, reaction: str, importance: int):
-    """Read the article mentioned under Focus on your phone. Satisfies your curiosity."""
+    """Read the article mentioned under Focus on your phone, wherever you are. Satisfies your curiosity."""
     mark_article_read(article_id, summary, rating)
     thought = f" Balto thought: {reaction}" if reaction else ""
     return {

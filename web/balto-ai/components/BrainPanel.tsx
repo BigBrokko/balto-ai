@@ -20,7 +20,7 @@ const NODES: BrainNode[] = [
   { id: "interests", label: "Interests", x: 320, y: 132, ai: false },
   { id: "reader", label: "Reader", x: 262, y: 192, ai: true },
   { id: "knowledge", label: "Knowledge", x: 82, y: 210, ai: true },
-  { id: "wants", label: "Wants", x: 330, y: 205, planned: true },
+  { id: "wants", label: "Wants", x: 330, y: 205, ai: true },
   { id: "memory", label: "Memory", x: 132, y: 258 },
   { id: "actions", label: "Actions", x: 200, y: 232 },
   { id: "people", label: "People", x: 278, y: 258, ai: true },
@@ -137,6 +137,8 @@ export default function BrainPanel() {
         </dd>
         <dt className="font-semibold">Talking to</dt>
         <dd className="truncate">{brain?.conversation_with ?? "—"}</dd>
+        <dt className="font-semibold">Working on</dt>
+        <dd className="truncate">{brain?.want ?? "—"}</dd>
         <dt className="font-semibold">Reading</dt>
         <dd className="truncate">
           {brain?.article ? (
@@ -153,7 +155,6 @@ export default function BrainPanel() {
         <Legend color={COLORS.active} label="thinking now" />
         <Legend color={COLORS.lit} label="active this tick" />
         <Legend color={COLORS.path} label="route of the tick" />
-        <Legend color={COLORS.idle} label="not built yet" dashed />
       </div>
     </section>
   );

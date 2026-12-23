@@ -119,6 +119,16 @@ def test_thinking_modules_rest_while_walking():
     assert state.decision is None
 
 
+def test_reading_does_not_need_a_walk():
+    state = BrainState(stats=Stats(), position=(0, 2))
+    state.decision = Choice(reason="nieuwsgierig", action="read_article")
+
+    assert NavigationModule(world(), NeverWander()).run(state) is False
+
+    assert state.path == []
+    assert state.decision is not None
+
+
 def test_idle_balto_sometimes_wanders():
     state = BrainState(stats=Stats(), position=(0, 0))
     state.decision = Choice(reason="niks", action="skip")

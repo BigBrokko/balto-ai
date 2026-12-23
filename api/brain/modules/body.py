@@ -12,6 +12,7 @@ class BodyModule:
     def run(self, state: BrainState) -> bool:
         state.pose_ticks = max(0, state.pose_ticks - 1)
         state.speech_ticks = max(0, state.speech_ticks - 1)
+        state.celebrate_ticks = max(0, state.celebrate_ticks - 1)
         if not state.speech_ticks:
             state.speech = None
         if state.speech_queue and not state.pose_ticks:
