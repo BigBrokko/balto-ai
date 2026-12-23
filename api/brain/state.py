@@ -37,6 +37,7 @@ class BrainState:
     conversation: list[dict] = field(default_factory=list)
     person: dict | None = None
     bored: bool = False
+    urgent: bool = False
     article: dict | None = None
     reading: dict | None = None
     busy: bool = False
@@ -57,6 +58,7 @@ class BrainState:
         self.conversation = []
         self.person = None
         self.bored = False
+        self.urgent = False
         self.article = None
         self.reading = None
         self.busy = False

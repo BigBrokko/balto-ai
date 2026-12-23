@@ -1,10 +1,10 @@
 import re
 import textwrap
 
-import ollama
 
 from agent.actions import clean
 from brain.state import BrainState
+from core import llm
 from core.db import last_reflected_event_id, load_events_since, store_reflection
 
 THRESHOLD = 30
@@ -51,13 +51,12 @@ class ReflectionModule:
         selected.sort(key=lambda e: e["id"])
         lines = "\n".join(f"- {clean(e['text'])}" for e in selected)
 
-        response = ollama.chat(
+        response = llm.chat(
             model=self.model,
             messages=[
                 {"role": "system", "content": REFLECTION_PROMPT},
                 {"role": "user", "content": f"<events>\n{lines}\n</events>"},
             ],
-            think=False,
             options={"temperature": 0.3},
         )
 

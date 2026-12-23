@@ -2,12 +2,12 @@ import textwrap
 from typing import Annotated, Literal
 
 import httpx
-import ollama
 from pydantic import BaseModel, Field, ValidationError
 
 from agent.actions import Choice, clean, format_board
 from agent.agent import Stats
 from brain.state import BrainState
+from core import llm
 from core.db import load_chat_with, load_unread_articles, save_requested_article
 from core.web import search_wikipedia
 
@@ -103,14 +103,13 @@ class RequestModule:
         return asked
 
     def _understand(self, user: str, state: BrainState) -> dict | None:
-        response = ollama.chat(
+        response = llm.chat(
             model=self.model,
             messages=[
                 {"role": "system", "content": REQUEST_PROMPT},
                 {"role": "user", "content": self._messages(user, state)},
             ],
-            format=Request.model_json_schema(),
-            think=False,
+            schema=Request.model_json_schema(),
             options={"temperature": 0},
         )
         try:

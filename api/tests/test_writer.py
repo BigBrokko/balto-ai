@@ -39,7 +39,7 @@ def test_does_nothing_for_other_actions():
 
 
 def test_writes_reply(monkeypatch):
-    monkeypatch.setattr(writer_module.ollama, "chat", fake_chat('"Hoi Mark!"'))
+    monkeypatch.setattr(writer_module.llm, "chat", fake_chat('"Hoi Mark!"'))
     state = reply_state()
 
     WriterModule("nep").run(state)
@@ -48,7 +48,7 @@ def test_writes_reply(monkeypatch):
 
 
 def test_cancels_when_empty(monkeypatch):
-    monkeypatch.setattr(writer_module.ollama, "chat", fake_chat("   "))
+    monkeypatch.setattr(writer_module.llm, "chat", fake_chat("   "))
     state = reply_state()
 
     WriterModule("nep").run(state)
@@ -57,7 +57,7 @@ def test_cancels_when_empty(monkeypatch):
 
 
 def test_cancels_without_conversation(monkeypatch):
-    monkeypatch.setattr(writer_module.ollama, "chat", fake_chat("Hoi!"))
+    monkeypatch.setattr(writer_module.llm, "chat", fake_chat("Hoi!"))
     state = reply_state()
     state.conversation_with = None
 
@@ -68,7 +68,7 @@ def test_cancels_without_conversation(monkeypatch):
 
 def test_person_card_is_in_prompt(monkeypatch):
     calls = []
-    monkeypatch.setattr(writer_module.ollama, "chat", fake_chat("Hoi Mark!", calls))
+    monkeypatch.setattr(writer_module.llm, "chat", fake_chat("Hoi Mark!", calls))
     state = reply_state()
     state.person = {"summary": "Mark heeft een hond die Pip heet."}
 

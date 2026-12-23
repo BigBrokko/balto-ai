@@ -27,6 +27,7 @@ class AttentionModule:
             user, messages = conversation
             state.conversation_with = user
             state.conversation = messages
+            state.urgent = True
             state.focus = (
                 f"You are talking with {clean(user)}. Their messages:\n"
                 f"{format_board(messages)}\n"
@@ -39,6 +40,7 @@ class AttentionModule:
         unread = load_messages()
         if unread:
             names = sorted({clean(m["user"]) for m in unread})
+            state.urgent = True
             state.focus = (
                 f"There are {len(unread)} new messages on the messageboard "
                 f"from {', '.join(names)}."

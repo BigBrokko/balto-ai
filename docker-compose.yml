@@ -18,6 +18,10 @@ services:
     environment:
       DB_PATH: /data/sim.db
       OLLAMA_HOST: http://ollama:11434
+      LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-haiku-5-5}
+      THINK_INTERVAL_MINUTES: ${THINK_INTERVAL_MINUTES:-10}
     volumes:
       - data:/data
     ports:
