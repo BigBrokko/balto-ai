@@ -23,6 +23,7 @@ class ActingModule:
             arguments["summary"] = state.reading["summary"]
             arguments["rating"] = state.reading["rating"]
             arguments["reaction"] = state.reading.get("reaction", "")
+            arguments["requested_by"] = state.article.get("requested_by", "")
         result = execute(choice.action, arguments)
         if result is None:
             return False
@@ -36,5 +37,9 @@ class ActingModule:
             state.speech_queue = say
         if result.get("observation"):
             state.remember({"role": "user", "content": result["observation"]})
+        if result.get("article"):
+            state.last_article = result["article"]
+        if choice.action == "reply_to_message" and state.request and state.request["agree"]:
+            state.intention = {key: state.request[key] for key in ("action", "article", "by")}
         state.result = result
         return True

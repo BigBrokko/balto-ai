@@ -54,6 +54,7 @@ export default function BrainPanel() {
   const reachedTown = route.includes("actions");
   const lit = new Set(reachedTown ? [...route, "town"] : route);
   const focus = brain?.focus?.split("\n")[0];
+  const shownArticle = brain?.article ?? brain?.last_article;
 
   return (
     <section className="flex flex-col rounded-lg border-2 border-black p-4">
@@ -139,11 +140,11 @@ export default function BrainPanel() {
         <dd className="truncate">{brain?.conversation_with ?? "—"}</dd>
         <dt className="font-semibold">Working on</dt>
         <dd className="truncate">{brain?.want ?? "—"}</dd>
-        <dt className="font-semibold">Reading</dt>
+        <dt className="font-semibold">{brain?.article ? "Reading" : "Last read"}</dt>
         <dd className="truncate">
-          {brain?.article ? (
-            <a href={brain.article.url} target="_blank" rel="noopener noreferrer" className="underline">
-              {brain.article.title} ({brain.article.source})
+          {shownArticle ? (
+            <a href={shownArticle.url} target="_blank" rel="noopener noreferrer" className="underline" title={shownArticle.title}>
+              {shownArticle.title} ({shownArticle.source})
             </a>
           ) : (
             "—"

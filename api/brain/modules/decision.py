@@ -7,6 +7,9 @@ from brain.modules.wants import describe
 from brain.state import BrainState
 
 
+NUM_CTX = 8192
+
+
 class DecisionModule:
     name = "decision"
 
@@ -36,19 +39,19 @@ class DecisionModule:
             messages=[{"role": "system", "content": self.prompt}] + state.history + [user_msg],
             format=Choice.model_json_schema(),
             think=False,
+            options={"num_ctx": NUM_CTX},
         )
 
-        content = response.message.content
-        if not content:
-            print("LLM gaf een leeg antwoord")
-            return True
-        
+        content = response.message.content or ""
         try:
             state.decision = Choice.model_validate_json(content)
-        except ValidationError as e:
-            print("could not parse response:", e)
+        except ValidationError:
+            tokens = getattr(response, "prompt_eval_count", None)
+            print(f"Decision gave no valid choice ({content[:40]!r}, prompt was {tokens} tokens); forgetting the oldest half of the history")
+            state.history = state.history[len(state.history) // 2 :]
             return True
 
-        state.remember(user_msg)
+        focus = f"\nFocus: {state.focus.splitlines()[0]}" if state.focus else ""
+        state.remember({"role": "user", "content": f"Stats: {stats}{focus}"})
         state.remember({"role": "assistant", "content": content})
         return True

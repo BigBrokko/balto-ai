@@ -71,6 +71,7 @@ def test_snapshot_describes_the_tick():
         "conversation_with": None,
         "decision": {"action": "eat", "reason": "honger"},
         "article": None,
+        "last_article": None,
         "want": None,
         "wants": [],
         "world": {"x": 0, "y": 0, "facing": "right", "pose": "idle", "speech": None, "ball": {"x": 0, "y": 0}, "steps": [], "celebrating": False},

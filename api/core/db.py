@@ -303,6 +303,21 @@ def set_conversation_answered(user: str):
         )
 
 
+def load_chat_with(user: str, limit: int = 6) -> list[dict]:
+    mention = "@" + user.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + " %"
+    with db_lock:
+        rows = conn.execute(
+            """
+            SELECT id, user, message FROM message_board
+            WHERE user = ? OR (user = 'Balto' AND message LIKE ? ESCAPE '\\')
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (user, mention, limit),
+        ).fetchall()
+    return [dict(row) for row in reversed(rows)]
+
+
 def set_message_to_seen(ids: tuple[int, ...]):
     if not ids:
         return
@@ -423,6 +438,16 @@ def add_article(url: str, title: str, source: str, text: str) -> bool:
             (url, title, source, text, to_blob(embedding)),
         )
     return cur.rowcount == 1
+
+
+def save_requested_article(url: str, title: str, source: str, text: str) -> dict:
+    add_article(url, title, source, text)
+    with db_lock, conn:
+        conn.execute("UPDATE articles SET text = ?, read_at = NULL WHERE url = ?", (text, url))
+        row = conn.execute(
+            "SELECT id, url, title, source, text, embedding FROM articles WHERE url = ?", (url,)
+        ).fetchone()
+    return {**dict(row), "embedding": from_blob(row["embedding"])}
 
 
 def load_unread_articles(limit: int = 50) -> list[dict]:

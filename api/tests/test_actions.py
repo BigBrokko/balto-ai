@@ -20,7 +20,7 @@ def test_read_article_marks_it_read(monkeypatch):
     assert result["importance"] == 5
     assert result["article"]["url"] == "https://www.nu.nl/3"
     assert "<article>" in result["observation"]
-    assert result["say"] == ""
+    assert result["say"] == "Ik las net “Zeehond gered”"
 
 
 def test_read_article_reaction_is_said_and_remembered(monkeypatch):
@@ -37,8 +37,23 @@ def test_read_article_reaction_is_said_and_remembered(monkeypatch):
     })
 
     assert result is not None
-    assert result["say"] == "Wat lief, een zeehondje!"
+    assert result["say"] == "“Zeehond gered” — Wat lief, een zeehondje!"
     assert result["text"].endswith("Balto thought: Wat lief, een zeehondje!")
+
+
+def test_long_titles_are_shortened_when_spoken(monkeypatch):
+    monkeypatch.setattr(actions, "mark_article_read", lambda *args: None)
+    title = "Onderzoekers ontdekken nieuwe soort kikker in het regenwoud van Suriname"
+
+    result = execute("read_article", {
+        "article_id": 4, "title": title, "source": "nu.nl", "url": "https://www.nu.nl/4",
+        "summary": "A new frog was found.", "rating": 7, "reaction": "Een nieuwe kikker!",
+    })
+
+    assert result is not None
+    spoken = result["say"].split(" — ")[0]
+    assert spoken == "“Onderzoekers ontdekken nieuwe soort kikker in het…”"
+    assert result["article"]["title"] == title
 
 
 def test_play_is_an_action():

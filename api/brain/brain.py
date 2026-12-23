@@ -33,6 +33,9 @@ class Brain:
             "conversation_with": self.state.conversation_with,
             "decision": {"action": decision.action, "reason": decision.reason} if decision else None,
             "article": {"title": article["title"], "source": article["source"], "url": article["url"]} if article else None,
+            "last_article": (
+                {key: state.last_article[key] for key in ("title", "source", "url")} if state.last_article else None
+            ),
             "want": state.want["description"] if state.want else None,
             "wants": [
                 {"description": w["description"], "progress": w["progress"], "target": w["target"], "status": w["status"]}

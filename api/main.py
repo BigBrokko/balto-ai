@@ -25,6 +25,7 @@ from brain.modules.body import BodyModule
 from brain.modules.navigation import NavigationModule
 from brain.modules.play import PlayModule
 from brain.modules.wants import WantsModule, WantsTracker
+from brain.modules.requests import IntentionModule, RequestModule
 from core.db import init_db, save_state, load_state, add_message
 from core.web import refresh_articles
 from core.world import WORLD_DIR, World
@@ -60,9 +61,11 @@ brain = Brain(
         BodyModule(),
         WantsModule(MODEL, ticks_in_day=sim_state.ticks_in_day),
         AutopilotModule(),
+        IntentionModule(),
         AttentionModule(),
         InterestsModule(ticks_in_day=sim_state.ticks_in_day),
         PeopleModule(),
+        RequestModule(MODEL),
         MemoryModule(ticks_in_day=sim_state.ticks_in_day),
         DecisionModule(MODEL),
         WriterModule(MODEL),

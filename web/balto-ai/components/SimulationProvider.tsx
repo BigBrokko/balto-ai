@@ -10,6 +10,7 @@ export type BrainSnapshot = {
   conversation_with: string | null;
   decision: { action: string; reason: string } | null;
   article?: { title: string; source: string; url: string } | null;
+  last_article?: { title: string; source: string; url: string } | null;
   want?: string | null;
   wants?: Want[];
   world?: WorldSnapshot;

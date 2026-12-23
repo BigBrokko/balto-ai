@@ -1,6 +1,6 @@
 from brain.state import BrainState
 
-PENDING_FIELDS = ("reply_text", "conversation_with", "conversation", "person", "article", "reading")
+PENDING_FIELDS = ("reply_text", "conversation_with", "conversation", "person", "article", "reading", "request")
 POSES = {"sleep": ("sleep", 20), "eat": ("eat", 3), "drink": ("eat", 3), "read_article": ("read", 8), "play": ("play", 6)}
 SPEECH_TICKS = 8
 STEPS_PER_TICK = 3

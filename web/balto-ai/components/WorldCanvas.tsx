@@ -122,9 +122,9 @@ function bubble(ctx: CanvasRenderingContext2D, text: string, centerX: number, bo
     }
   }
   if (line) lines.push(line);
-  if (lines.length > 3) {
-    lines.length = 3;
-    lines[2] = `${lines[2].slice(0, -1)}…`;
+  if (lines.length > 4) {
+    lines.length = 4;
+    lines[3] = `${lines[3].slice(0, -1)}…`;
   }
 
   const padding = 8;

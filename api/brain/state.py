@@ -24,6 +24,8 @@ class BrainState:
     wants: list[dict] = field(default_factory=list)
     wants_today: list[dict] = field(default_factory=list)
     celebrate_ticks: int = 0
+    last_article: dict | None = None
+    intention: dict | None = None
 
     decision: Choice | None = None
     result: dict | None = None
@@ -40,6 +42,7 @@ class BrainState:
     busy: bool = False
     steps: list[tuple[int, int]] = field(default_factory=list)
     want: dict | None = None
+    request: dict | None = None
 
     def start_tick(self, tick: int, day: int):
         self.tick = tick
@@ -59,6 +62,7 @@ class BrainState:
         self.busy = False
         self.steps = []
         self.want = None
+        self.request = None
 
     def remember(self, message: dict, max_size: int = 12):
         self.history.append(message)
