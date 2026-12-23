@@ -1,12 +1,12 @@
 import textwrap
 from typing import Literal
 
-import ollama
 from pydantic import BaseModel, Field, ValidationError
 
 from agent.actions import clean
 from brain.modules.memory import cosine_similarity
 from brain.state import BrainState
+from core import llm
 from core.db import (
     add_want,
     embed_text,
@@ -118,14 +118,13 @@ class WantsModule:
             for tag, lines in sections.items()
         )
 
-        response = ollama.chat(
+        response = llm.chat(
             model=self.model,
             messages=[
                 {"role": "system", "content": WANTS_PROMPT},
                 {"role": "user", "content": user_text},
             ],
-            format=WantPlan.model_json_schema(),
-            think=False,
+            schema=WantPlan.model_json_schema(),
             options={"temperature": 0.7},
         )
         try:

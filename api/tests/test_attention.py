@@ -86,3 +86,20 @@ def test_gives_up_after_max_attempts(board):
 
     assert board["answered"] == ["Lisa"]
     assert state.conversation_with is None
+
+
+def test_visitors_are_urgent_boredom_is_not(board):
+    bored = BrainState(stats=Stats(excitement=10))
+    AttentionModule().run(bored)
+    assert bored.urgent is False
+
+    board["unread"] = [{"id": 3, "user": "Mark", "message": "hoi"}]
+    unread = BrainState(stats=Stats(excitement=10))
+    AttentionModule().run(unread)
+    assert unread.urgent is True
+
+    board["open"] = [{"id": 1, "user": "Lisa", "message": "hey"}]
+    talking = BrainState(stats=Stats())
+    AttentionModule().run(talking)
+    assert talking.urgent is True
+

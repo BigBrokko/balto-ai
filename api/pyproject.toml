@@ -8,6 +8,7 @@ dependencies = [
     "fastapi[standard]>=0.115.0",
     "fastapi==0.165.0",
     "httpx>=0.28",
+    "anthropic>=1.0",
 ]
 
 [dependency-groups]

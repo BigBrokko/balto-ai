@@ -82,7 +82,7 @@ PLAN = json.dumps({"wants": [
 
 
 def test_plan_needs_at_most_three_wants(db, monkeypatch):
-    monkeypatch.setattr(wants_module.ollama, "chat", fake_chat(PLAN))
+    monkeypatch.setattr(wants_module.llm, "chat", fake_chat(PLAN))
     WantsModule("nep", 100).run(BrainState(stats=Stats(), day=1))
     assert db.rows == []
 
@@ -91,7 +91,7 @@ def test_planning_makes_checkable_wants(db, monkeypatch):
     plan = json.loads(PLAN)
     plan["wants"] = plan["wants"][1:]
     calls = []
-    monkeypatch.setattr(wants_module.ollama, "chat", fake_chat(json.dumps(plan), calls))
+    monkeypatch.setattr(wants_module.llm, "chat", fake_chat(json.dumps(plan), calls))
     state = BrainState(stats=Stats(), day=1)
 
     assert WantsModule("nep", 100).run(state) is True
@@ -110,7 +110,7 @@ def test_planning_makes_checkable_wants(db, monkeypatch):
 
 def test_reading_want_gets_a_topic_embedding(db, monkeypatch):
     plan = {"wants": [json.loads(PLAN)["wants"][0]]}
-    monkeypatch.setattr(wants_module.ollama, "chat", fake_chat(json.dumps(plan)))
+    monkeypatch.setattr(wants_module.llm, "chat", fake_chat(json.dumps(plan)))
     WantsModule("nep", 100).run(BrainState(stats=Stats(), day=1))
     assert db.rows[0]["about_embedding"] == SPACE
 
@@ -118,7 +118,7 @@ def test_reading_want_gets_a_topic_embedding(db, monkeypatch):
 def test_no_new_plan_while_wants_are_open(db, monkeypatch):
     db.add("I want to play", "play", None, 1, 1, None)
     calls = []
-    monkeypatch.setattr(wants_module.ollama, "chat", fake_chat("{}", calls))
+    monkeypatch.setattr(wants_module.llm, "chat", fake_chat("{}", calls))
 
     assert WantsModule("nep", 100).run(BrainState(stats=Stats(), day=1)) is False
     assert calls == []
@@ -126,7 +126,7 @@ def test_no_new_plan_while_wants_are_open(db, monkeypatch):
 
 def test_failed_plan_waits_before_trying_again(db, monkeypatch):
     calls = []
-    monkeypatch.setattr(wants_module.ollama, "chat", fake_chat("not json", calls))
+    monkeypatch.setattr(wants_module.llm, "chat", fake_chat("not json", calls))
     wants = WantsModule("nep", 10_000)
 
     wants.run(BrainState(stats=Stats(), day=1, tick=5))
@@ -137,7 +137,7 @@ def test_failed_plan_waits_before_trying_again(db, monkeypatch):
 
 
 def test_new_day_expires_old_wants_with_a_little_disappointment(db, monkeypatch):
-    monkeypatch.setattr(wants_module.ollama, "chat", fake_chat("not json"))
+    monkeypatch.setattr(wants_module.llm, "chat", fake_chat("not json"))
     wants = WantsModule("nep", 100)
     state = BrainState(stats=Stats(mood=50), day=1)
     wants.run(state)
@@ -153,7 +153,7 @@ def test_new_day_expires_old_wants_with_a_little_disappointment(db, monkeypatch)
 
 def test_planning_waits_while_busy(db, monkeypatch):
     calls = []
-    monkeypatch.setattr(wants_module.ollama, "chat", fake_chat(PLAN, calls))
+    monkeypatch.setattr(wants_module.llm, "chat", fake_chat(PLAN, calls))
     state = BrainState(stats=Stats(), day=1)
     state.busy = True
     assert WantsModule("nep", 100).run(state) is False
@@ -295,7 +295,7 @@ def test_reading_want_picks_a_matching_article(monkeypatch):
 
 def test_decision_sees_the_wants(monkeypatch):
     calls = []
-    monkeypatch.setattr(decision_module.ollama, "chat", fake_chat(json.dumps({"reason": "fun", "action": "play"}), calls))
+    monkeypatch.setattr(decision_module.llm, "chat", fake_chat(json.dumps({"reason": "fun", "action": "play"}), calls))
     state = BrainState(stats=Stats(), wants=[PLAY_WANT])
 
     DecisionModule("nep").run(state)

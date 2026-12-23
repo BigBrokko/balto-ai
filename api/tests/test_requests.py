@@ -72,7 +72,7 @@ def test_full_balto_does_not_eat():
 
 
 def test_understands_a_play_request(monkeypatch):
-    monkeypatch.setattr(requests_module.ollama, "chat", fake_chat(json.dumps({"action": "play"})))
+    monkeypatch.setattr(requests_module.llm, "chat", fake_chat(json.dumps({"action": "play"})))
     state = talking("ga eens met de bal spelen", Stats(excitement=10))
 
     assert RequestModule("nep").run(state) is True
@@ -85,7 +85,7 @@ def test_understands_a_play_request(monkeypatch):
 
 
 def test_chatting_is_not_a_request(monkeypatch):
-    monkeypatch.setattr(requests_module.ollama, "chat", fake_chat(json.dumps({"action": "none"})))
+    monkeypatch.setattr(requests_module.llm, "chat", fake_chat(json.dumps({"action": "none"})))
     state = talking("hoi balto, hoe gaat het?")
     RequestModule("nep").run(state)
     assert state.request is None
@@ -93,7 +93,7 @@ def test_chatting_is_not_a_request(monkeypatch):
 
 def test_reading_request_looks_up_wikipedia(monkeypatch, wikipedia):
     asked = {"action": "read_article", "topics": ["Nathan van der Gunst", "Acid"]}
-    monkeypatch.setattr(requests_module.ollama, "chat", fake_chat(json.dumps(asked)))
+    monkeypatch.setattr(requests_module.llm, "chat", fake_chat(json.dumps(asked)))
     state = talking("lees over Nathan van der gunst, of onder zijn youtubenaam Acid")
 
     RequestModule("nep").run(state)
@@ -108,7 +108,7 @@ def test_reading_request_looks_up_wikipedia(monkeypatch, wikipedia):
 @pytest.mark.parametrize("result", [None, httpx.ConnectError("offline")])
 def test_nothing_found_is_a_polite_no(monkeypatch, wikipedia, result):
     wikipedia["article"] = result
-    monkeypatch.setattr(requests_module.ollama, "chat", fake_chat(json.dumps({"action": "read_article", "topics": ["xyzzy"]})))
+    monkeypatch.setattr(requests_module.llm, "chat", fake_chat(json.dumps({"action": "read_article", "topics": ["xyzzy"]})))
     state = talking("lees over xyzzy")
 
     RequestModule("nep").run(state)
@@ -120,7 +120,7 @@ def test_nothing_found_is_a_polite_no(monkeypatch, wikipedia, result):
 
 def test_understands_each_message_only_once(monkeypatch):
     calls = []
-    monkeypatch.setattr(requests_module.ollama, "chat", fake_chat(json.dumps({"action": "play"}), calls))
+    monkeypatch.setattr(requests_module.llm, "chat", fake_chat(json.dumps({"action": "play"}), calls))
     module = RequestModule("nep")
 
     assert module.run(talking("speel!", Stats(excitement=10))) is True
@@ -134,7 +134,7 @@ def test_understands_each_message_only_once(monkeypatch):
 
 def test_writer_hears_the_decision(monkeypatch):
     calls = []
-    monkeypatch.setattr(writer_module.ollama, "chat", fake_chat("Nee hoor, ik ben moe!", calls))
+    monkeypatch.setattr(writer_module.llm, "chat", fake_chat("Nee hoor, ik ben moe!", calls))
     state = talking("ga eens spelen")
     state.decision = Choice(reason="answer", action="reply_to_message")
     state.request = {"action": "play", "topic": None, "by": "chefke", "article": None, "agree": False, "reason": "je bent te moe om te spelen"}
@@ -205,7 +205,7 @@ def test_correction_is_understood_with_the_earlier_chat(monkeypatch, chat_histor
         {"id": 5, "user": "chefke", "message": "enzoknol is geen slavische taal"},
     ])
     calls = []
-    monkeypatch.setattr(requests_module.ollama, "chat", fake_chat(json.dumps({"action": "none"}), calls))
+    monkeypatch.setattr(requests_module.llm, "chat", fake_chat(json.dumps({"action": "none"}), calls))
 
     RequestModule("nep").run(talking("enzoknol is geen slavische taal"))
 
@@ -217,7 +217,7 @@ def test_correction_is_understood_with_the_earlier_chat(monkeypatch, chat_histor
 def test_writer_sees_what_balto_said_before(monkeypatch, chat_history):
     chat_history.append({"id": 2, "user": "Balto", "message": "@chefke “Slavische talen” — Wat leuk!"})
     calls = []
-    monkeypatch.setattr(writer_module.ollama, "chat", fake_chat("Oeps, foutje!", calls))
+    monkeypatch.setattr(writer_module.llm, "chat", fake_chat("Oeps, foutje!", calls))
     state = talking("enzoknol is geen slavische taal")
     state.decision = Choice(reason="answer", action="reply_to_message")
 

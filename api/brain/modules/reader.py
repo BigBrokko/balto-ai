@@ -1,10 +1,10 @@
 import textwrap
 
-import ollama
 from pydantic import BaseModel, Field, ValidationError
 
 from agent.actions import clean
 from brain.state import BrainState
+from core import llm
 
 MAX_TEXT = 1500
 
@@ -45,14 +45,13 @@ class ReaderModule:
             return True
 
         user_text = f"<article>\nTitle: {clean(article['title'])}\n\n{clean(article['text'])[:MAX_TEXT]}\n</article>"
-        response = ollama.chat(
+        response = llm.chat(
             model=self.model,
             messages=[
                 {"role": "system", "content": READER_PROMPT},
                 {"role": "user", "content": user_text},
             ],
-            format=ReadingNotes.model_json_schema(),
-            think=False,
+            schema=ReadingNotes.model_json_schema(),
             options={"temperature": 0.3},
         )
 

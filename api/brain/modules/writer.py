@@ -1,11 +1,11 @@
 import textwrap
 
-import ollama
 
 from agent.actions import clean, format_board
 from agent.agent import Stats
 from brain.modules.requests import decision_text, earlier_chat
 from brain.state import BrainState
+from core import llm
 
 WRITER_PROMPT = textwrap.dedent("""\
     Je bent Balto, een nieuwsgierig en vrolijk wezentje dat in een kleine digitale wereld woont.
@@ -74,13 +74,12 @@ class WriterModule:
             user_text += f"\n\nBesluit: {decision_text(state.request)}"
         user_text += f"\n\nSchrijf je antwoord aan {clean(user)}."
 
-        response = ollama.chat(
+        response = llm.chat(
             model=self.model,
             messages=[
                 {"role": "system", "content": WRITER_PROMPT},
                 {"role": "user", "content": user_text},
             ],
-            think=False,
             options={"temperature": 0.8},
         )
 

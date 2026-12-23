@@ -24,7 +24,7 @@ def busy_state() -> BrainState:
 
 def test_history_stays_slim(monkeypatch):
     calls = []
-    monkeypatch.setattr(decision_module.ollama, "chat", fake_chat(json.dumps({"reason": "x", "action": "skip"}), calls))
+    monkeypatch.setattr(decision_module.llm, "chat", fake_chat(json.dumps({"reason": "x", "action": "skip"}), calls))
     state = busy_state()
 
     DecisionModule("nep").run(state)
@@ -39,14 +39,14 @@ def test_history_stays_slim(monkeypatch):
 
 def test_context_window_is_big_enough(monkeypatch):
     calls = []
-    monkeypatch.setattr(decision_module.ollama, "chat", fake_chat(json.dumps({"reason": "x", "action": "skip"}), calls))
+    monkeypatch.setattr(decision_module.llm, "chat", fake_chat(json.dumps({"reason": "x", "action": "skip"}), calls))
     DecisionModule("nep").run(busy_state())
     assert calls[0]["options"]["num_ctx"] == NUM_CTX
 
 
 def test_broken_answer_makes_room_instead_of_getting_stuck(monkeypatch, capsys):
     calls = []
-    monkeypatch.setattr(decision_module.ollama, "chat", fake_chat("{", calls, prompt_tokens=4096))
+    monkeypatch.setattr(decision_module.llm, "chat", fake_chat("{", calls, prompt_tokens=4096))
     state = busy_state()
     state.history = [{"role": "user", "content": f"old {i}"} for i in range(12)]
 
@@ -59,7 +59,7 @@ def test_broken_answer_makes_room_instead_of_getting_stuck(monkeypatch, capsys):
 
 def test_slim_history_fits_easily(monkeypatch):
     calls = []
-    monkeypatch.setattr(decision_module.ollama, "chat", fake_chat(json.dumps({"reason": "x", "action": "skip"}), calls))
+    monkeypatch.setattr(decision_module.llm, "chat", fake_chat(json.dumps({"reason": "x", "action": "skip"}), calls))
     module = DecisionModule("nep")
     state = busy_state()
 
@@ -69,3 +69,56 @@ def test_slim_history_fits_easily(monkeypatch):
 
     prompt_chars = sum(len(m["content"]) for m in calls[-1]["messages"])
     assert prompt_chars < 3 * NUM_CTX // 2
+
+
+class Clock:
+    def __init__(self):
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def bored_state() -> BrainState:
+    state = BrainState(stats=Stats(excitement=10))
+    state.focus = "You are bored and want something to do."
+    return state
+
+
+def test_idle_thinking_waits_for_the_interval(monkeypatch):
+    calls = []
+    monkeypatch.setattr(decision_module.llm, "chat", fake_chat(json.dumps({"reason": "x", "action": "play"}), calls))
+    clock = Clock()
+    module = DecisionModule("nep", think_every=600, clock=clock)
+
+    module.run(bored_state())
+    clock.now += 60
+    state = bored_state()
+    module.run(state)
+
+    assert len(calls) == 1
+    assert state.decision is not None
+    assert state.decision.action == "skip"
+    assert "9 min" in state.decision.reason
+
+    clock.now += 540
+    module.run(bored_state())
+    assert len(calls) == 2
+
+
+def test_visitors_never_wait(monkeypatch):
+    calls = []
+    monkeypatch.setattr(decision_module.llm, "chat", fake_chat(json.dumps({"reason": "x", "action": "reply_to_message"}), calls))
+    clock = Clock()
+    module = DecisionModule("nep", think_every=600, clock=clock)
+
+    module.run(bored_state())
+    clock.now += 5
+    state = busy_state()
+    state.urgent = True
+    module.run(state)
+
+    assert len(calls) == 2
+    assert state.decision is not None
+    assert state.decision.action == "reply_to_message"
+

@@ -1,4 +1,5 @@
 import asyncio
+import os
 import traceback
 from contextlib import asynccontextmanager
 from pydantic import BaseModel, Field
@@ -34,6 +35,7 @@ from core.loop import SimState
 
 MODEL = "qwen3.5:9b"
 READER_MODEL = "qwen3.5:4b"
+THINK_EVERY = float(os.getenv("THINK_INTERVAL_MINUTES", "10")) * 60
 
 init_db()
 world = World.load()
@@ -67,7 +69,7 @@ brain = Brain(
         PeopleModule(),
         RequestModule(MODEL),
         MemoryModule(ticks_in_day=sim_state.ticks_in_day),
-        DecisionModule(MODEL),
+        DecisionModule(MODEL, think_every=THINK_EVERY),
         WriterModule(MODEL),
         ReaderModule(READER_MODEL),
         NavigationModule(world),

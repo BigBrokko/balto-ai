@@ -1,9 +1,9 @@
 import textwrap
 
-import ollama
 
 from agent.actions import clean, format_board
 from brain.state import BrainState
+from core import llm
 from core.db import load_person, save_person
 
 SUMMARY_PROMPT = textwrap.dedent("""\
@@ -45,13 +45,12 @@ class PeopleLearningModule:
         user_text += f"\n\nJouw antwoord: {state.reply_text}"
         user_text += f"\n\nWat weet je nu over {clean(user)}?"
 
-        response = ollama.chat(
+        response = llm.chat(
             model=self.model,
             messages=[
                 {"role": "system", "content": SUMMARY_PROMPT},
                 {"role": "user", "content": user_text},
             ],
-            think=False,
             options={"temperature": 0.2},
         )
 

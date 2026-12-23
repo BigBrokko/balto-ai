@@ -20,7 +20,7 @@ def world(monkeypatch):
     monkeypatch.setattr(reflection_module, "last_reflected_event_id", lambda: 10)
     monkeypatch.setattr(reflection_module, "load_events_since", lambda event_id: data["events"])
     monkeypatch.setattr(reflection_module, "store_reflection", lambda *args: data["stored"].append(args))
-    monkeypatch.setattr(reflection_module.ollama, "chat", chat)
+    monkeypatch.setattr(reflection_module.llm, "chat", chat)
     return data
 
 
