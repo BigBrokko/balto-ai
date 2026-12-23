@@ -1,16 +1,22 @@
+import random
+
 from agent.actions import Choice, clean, format_board
+from brain.modules.wants import describe
 from brain.state import BrainState
 from core.db import load_messages, load_open_conversations, set_conversation_answered
 
 BORED = 30
 MAX_ATTEMPTS = 3
+MOTIVATION = 0.05
+PURSUABLE = ("play", "read_article")
 
 
 class AttentionModule:
     name = "attention"
 
-    def __init__(self):
+    def __init__(self, rng: random.Random | None = None):
         self._attempts: dict[str, int] = {}
+        self.rng = rng or random.Random()
 
     def run(self, state: BrainState) -> bool:
         if state.busy or state.decision is not None:
@@ -26,6 +32,8 @@ class AttentionModule:
                 f"{format_board(messages)}\n"
                 "You can answer with reply_to_message."
             )
+            if any(w["action"] == "reply_to_message" and (w["about"] or "").lower() == user.lower() for w in state.wants):
+                state.focus += f"\nYou wanted to talk with {clean(user)} today!"
             return True
 
         unread = load_messages()
@@ -37,9 +45,19 @@ class AttentionModule:
             )
             return True
 
+        pursuable = [w for w in state.wants if w["action"] in PURSUABLE]
+        want = self.rng.choice(pursuable) if pursuable else None
         if state.stats.excitement < BORED:
             state.bored = True
             state.focus = "You are bored and want something to do."
+            if want:
+                state.want = want
+                state.focus += f"\nYou want to: {describe(want)}"
+            return True
+
+        if want and self.rng.random() < MOTIVATION:
+            state.want = want
+            state.focus = f"You have time to work on your goal: {describe(want)}"
             return True
 
         state.decision = Choice(

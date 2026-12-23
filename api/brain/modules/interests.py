@@ -30,14 +30,17 @@ class InterestsModule:
         self.rng = rng or random.Random()
 
     def run(self, state: BrainState) -> bool:
-        if not state.bored or not self._rested(state):
+        wanted = state.want if state.want and state.want["action"] == "read_article" else None
+        if not (state.bored or wanted) or not self._rested(state):
             return False
 
         articles = load_unread_articles()
         if not articles:
             return False
 
-        if self.rng.random() < EXPLORE:
+        if wanted and wanted["about_embedding"]:
+            article = max(articles, key=lambda a: cosine_similarity(a["embedding"], wanted["about_embedding"]))
+        elif self.rng.random() < EXPLORE:
             article = self.rng.choice(articles)
         else:
             interests = self._interests()

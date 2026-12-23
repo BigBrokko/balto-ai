@@ -1,7 +1,9 @@
 import re
+import unicodedata
 import xml.etree.ElementTree as ET
+from difflib import SequenceMatcher
 from html import unescape
-from urllib.parse import urlparse
+from urllib.parse import quote, urlencode, urlparse
 
 import httpx
 
@@ -11,6 +13,12 @@ USER_AGENT = "BaltoAI/0.1 (portfolio project; https://github.com/BigBrokko/balto
 ALLOWED_HOSTS = {"nl.wikipedia.org", "www.nu.nl", "nu.nl"}
 NU_FEED = "https://www.nu.nl/rss"
 WIKIPEDIA_RANDOM = "https://nl.wikipedia.org/api/rest_v1/page/random/summary"
+WIKIPEDIA_TITLE_SEARCH = "https://nl.wikipedia.org/w/rest.php/v1/search/title"
+WIKIPEDIA_SEARCH = "https://nl.wikipedia.org/w/rest.php/v1/search/page"
+WIKIPEDIA_SUMMARY = "https://nl.wikipedia.org/api/rest_v1/page/summary/"
+SEARCH_RESULTS = 3
+TITLE_SIMILARITY = 0.8
+EXACT, CLOSE, MENTIONED = 3, 2, 1
 TIMEOUT = 10
 MAX_TEXT = 4000
 
@@ -75,6 +83,59 @@ def refresh_articles(wikipedia_count: int = 5, client: httpx.Client | None = Non
             if add_article(article["url"], article["title"], article["source"], article["text"]):
                 added += 1
     return added
+
+
+def normalize(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in text if c.isalnum())
+
+
+def significant_words(text: str) -> set[str]:
+    return {w for w in (normalize(part) for part in re.split(r"\W+", text)) if len(w) >= 4}
+
+
+def title_score(topic: str, title: str) -> int:
+    wanted, name = normalize(topic), normalize(re.sub(r"\s*\(.*?\)", "", title))
+    if not wanted or not name:
+        return 0
+    if wanted == name:
+        return EXACT
+    if wanted in name or (len(name) >= 4 and name in wanted):
+        return CLOSE
+    return CLOSE if SequenceMatcher(None, wanted, name).ratio() >= TITLE_SIMILARITY else 0
+
+
+def match_score(topic: str, article: dict, names: tuple[str, ...] = ()) -> int:
+    best = max(title_score(topic, name) for name in (article["title"], *names))
+    if best:
+        return best
+    words = significant_words(topic)
+    return MENTIONED if words and words <= significant_words(f"{article['title']} {article['text']}") else 0
+
+
+def search_wikipedia(topics: list[str], client: httpx.Client | None = None) -> dict | None:
+    best, best_score = None, 0
+    seen: set[str] = set()
+    for topic in topics:
+        query = urlencode({"q": topic, "limit": SEARCH_RESULTS})
+        for endpoint in (WIKIPEDIA_TITLE_SEARCH, WIKIPEDIA_SEARCH):
+            for page in get(f"{endpoint}?{query}", client).json().get("pages", []):
+                key = page.get("key")
+                if not key or key in seen:
+                    continue
+                seen.add(key)
+                article = parse_wikipedia_summary(get(WIKIPEDIA_SUMMARY + quote(key, safe=""), client).json())
+                if not article:
+                    continue
+                names = tuple(n for n in (page.get("title"), page.get("matched_title")) if n)
+                score = max(match_score(t, article, names) for t in topics)
+                if score > best_score:
+                    best, best_score = article, score
+                if best_score == EXACT:
+                    return best
+        if best_score >= CLOSE:
+            return best
+    return best
 
 
 def fetch_wikipedia(count: int, client: httpx.Client | None = None) -> list[dict]:

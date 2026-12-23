@@ -24,9 +24,9 @@ const ANIMATIONS: Record<string, { frames: number[]; fps: number }> = {
 const THOUGHTS: Record<string, string> = {
   decision: "💭",
   writer: "✏️",
-  reader: "📱",
   knowledge: "💡",
   people: "👋",
+  wants: "🎯",
 };
 
 const POSE_ICONS: Record<string, string> = { sleep: "💤" };
@@ -122,9 +122,9 @@ function bubble(ctx: CanvasRenderingContext2D, text: string, centerX: number, bo
     }
   }
   if (line) lines.push(line);
-  if (lines.length > 3) {
-    lines.length = 3;
-    lines[2] = `${lines[2].slice(0, -1)}…`;
+  if (lines.length > 4) {
+    lines.length = 4;
+    lines[3] = `${lines[3].slice(0, -1)}…`;
   }
 
   const padding = 8;
@@ -228,7 +228,8 @@ export default function WorldCanvas({ className = "" }: { className?: string }) 
         const { x, y } = spot;
         const moving = !spot.done;
         const facing = moving && spot.dx ? (spot.dx > 0 ? "right" : "left") : world.facing;
-        const pose = moving ? "walk" : world.pose;
+        const readingNow = brain?.active === "reader" && brain.decision?.action === "read_article";
+        const pose = moving ? "walk" : readingNow ? "read" : world.pose;
         const animation = ANIMATIONS[pose] ?? ANIMATIONS.idle;
         const frame = animation.frames[Math.floor((now / 1000) * animation.fps) % animation.frames.length];
 
@@ -285,7 +286,9 @@ export default function WorldCanvas({ className = "" }: { className?: string }) 
         if (frontBall) drawBall(frontBall.x, frontBall.y, frontBall.frame);
 
         const centerX = screenX + (DOG_W * SCALE) / 2;
-        const icon = (brain?.active && THOUGHTS[brain.active]) || POSE_ICONS[pose];
+        const icon = world.celebrating
+          ? "✨"
+          : (brain?.active && THOUGHTS[brain.active]) || POSE_ICONS[pose] || (brain?.want ? "🎯" : undefined);
         if (world.speech) {
           bubble(ctx, world.speech, centerX, screenY, 260);
         } else if (icon) {

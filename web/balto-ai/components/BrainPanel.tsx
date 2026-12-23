@@ -20,7 +20,7 @@ const NODES: BrainNode[] = [
   { id: "interests", label: "Interests", x: 320, y: 132, ai: false },
   { id: "reader", label: "Reader", x: 262, y: 192, ai: true },
   { id: "knowledge", label: "Knowledge", x: 82, y: 210, ai: true },
-  { id: "wants", label: "Wants", x: 330, y: 205, planned: true },
+  { id: "wants", label: "Wants", x: 330, y: 205, ai: true },
   { id: "memory", label: "Memory", x: 132, y: 258 },
   { id: "actions", label: "Actions", x: 200, y: 232 },
   { id: "people", label: "People", x: 278, y: 258, ai: true },
@@ -54,6 +54,7 @@ export default function BrainPanel() {
   const reachedTown = route.includes("actions");
   const lit = new Set(reachedTown ? [...route, "town"] : route);
   const focus = brain?.focus?.split("\n")[0];
+  const shownArticle = brain?.article ?? brain?.last_article;
 
   return (
     <section className="flex flex-col rounded-lg border-2 border-black p-4">
@@ -137,11 +138,13 @@ export default function BrainPanel() {
         </dd>
         <dt className="font-semibold">Talking to</dt>
         <dd className="truncate">{brain?.conversation_with ?? "—"}</dd>
-        <dt className="font-semibold">Reading</dt>
+        <dt className="font-semibold">Working on</dt>
+        <dd className="truncate">{brain?.want ?? "—"}</dd>
+        <dt className="font-semibold">{brain?.article ? "Reading" : "Last read"}</dt>
         <dd className="truncate">
-          {brain?.article ? (
-            <a href={brain.article.url} target="_blank" rel="noopener noreferrer" className="underline">
-              {brain.article.title} ({brain.article.source})
+          {shownArticle ? (
+            <a href={shownArticle.url} target="_blank" rel="noopener noreferrer" className="underline" title={shownArticle.title}>
+              {shownArticle.title} ({shownArticle.source})
             </a>
           ) : (
             "—"
@@ -153,7 +156,6 @@ export default function BrainPanel() {
         <Legend color={COLORS.active} label="thinking now" />
         <Legend color={COLORS.lit} label="active this tick" />
         <Legend color={COLORS.path} label="route of the tick" />
-        <Legend color={COLORS.idle} label="not built yet" dashed />
       </div>
     </section>
   );

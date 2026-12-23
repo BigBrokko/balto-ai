@@ -31,8 +31,15 @@ def garden() -> World:
     return World.load()
 
 
+ANYWHERE = {"skip", "read_article"}
+
+
 def test_every_place_action_exists_in_the_game(garden):
-    assert set(garden.places) | {"play"} == set(EXECUTER) - {"skip"}
+    assert set(garden.places) | {"play"} == set(EXECUTER) - ANYWHERE
+
+
+def test_reading_happens_wherever_balto_is(garden):
+    assert "read_article" not in garden.places
 
 
 def test_ball_lies_somewhere_balto_can_reach(garden):

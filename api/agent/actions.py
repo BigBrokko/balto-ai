@@ -37,6 +37,7 @@ class ReadArticleArgs(BaseModel):
     summary: str = Field(min_length=1)
     rating: int = Field(ge=1, le=10)
     reaction: str = ""
+    requested_by: str = ""
     importance: int = Field(default=1, ge=1, le=10)
 
 class PlayArgs(BaseModel):
@@ -107,16 +108,26 @@ def reply_to_message(user: str, text: str, importance: int):
         "reply": {"to": user, "message": text},
     }
 
-def read_article(article_id: int, title: str, source: str, url: str, summary: str, rating: int, reaction: str, importance: int):
-    """Read the article mentioned under Focus on your phone. Satisfies your curiosity."""
+MAX_SPOKEN_TITLE = 50
+
+
+def spoken_title(title: str) -> str:
+    return title if len(title) <= MAX_SPOKEN_TITLE else title[: MAX_SPOKEN_TITLE - 1].rstrip() + "…"
+
+
+def read_article(article_id: int, title: str, source: str, url: str, summary: str, rating: int, reaction: str, requested_by: str, importance: int):
+    """Read the article mentioned under Focus on your phone, wherever you are. Satisfies your curiosity."""
     mark_article_read(article_id, summary, rating)
     thought = f" Balto thought: {reaction}" if reaction else ""
+    say = f"“{spoken_title(title)}” — {reaction}" if reaction else f"Ik las net “{spoken_title(title)}”"
+    asked = f" because {requested_by} asked" if requested_by else ""
     return {
-        "text": f"Balto read '{title}' ({source}): {summary}{thought}",
+        "text": f"Balto read '{title}' ({source}){asked}: {summary}{thought}",
         "importance": max(importance, 2 + rating // 3),
         "article": {"title": title, "source": source, "url": url, "rating": rating},
         "observation": f"You read an article. Your notes:\n<article>\n{title}: {summary}\n</article>",
-        "say": reaction,
+        "say": say,
+        **({"reply": {"to": requested_by, "message": say}} if requested_by else {}),
     }
 
 def play(importance: int):

@@ -1,10 +1,18 @@
 from types import SimpleNamespace
 
+import pytest
+
+import brain.modules.requests as requests_module
 import brain.modules.writer as writer_module
 from agent.actions import Choice
 from agent.agent import Stats
 from brain.modules.writer import WriterModule, describe_feelings
 from brain.state import BrainState
+
+
+@pytest.fixture(autouse=True)
+def no_earlier_chat(monkeypatch):
+    monkeypatch.setattr(requests_module, "load_chat_with", lambda user: [])
 
 
 def fake_chat(answer: str, calls: list | None = None):

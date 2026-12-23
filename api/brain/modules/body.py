@@ -1,6 +1,6 @@
 from brain.state import BrainState
 
-PENDING_FIELDS = ("reply_text", "conversation_with", "conversation", "person", "article", "reading")
+PENDING_FIELDS = ("reply_text", "conversation_with", "conversation", "person", "article", "reading", "request")
 POSES = {"sleep": ("sleep", 20), "eat": ("eat", 3), "drink": ("eat", 3), "read_article": ("read", 8), "play": ("play", 6)}
 SPEECH_TICKS = 8
 STEPS_PER_TICK = 3
@@ -12,6 +12,7 @@ class BodyModule:
     def run(self, state: BrainState) -> bool:
         state.pose_ticks = max(0, state.pose_ticks - 1)
         state.speech_ticks = max(0, state.speech_ticks - 1)
+        state.celebrate_ticks = max(0, state.celebrate_ticks - 1)
         if not state.speech_ticks:
             state.speech = None
         if state.speech_queue and not state.pose_ticks:

@@ -98,6 +98,7 @@ def test_arrival_restores_the_prepared_action():
         "person": None,
         "article": None,
         "reading": None,
+        "request": None,
     }
 
     BodyModule().run(state)
@@ -117,6 +118,16 @@ def test_thinking_modules_rest_while_walking():
     assert AutopilotModule().run(state) is False
     assert AttentionModule().run(state) is False
     assert state.decision is None
+
+
+def test_reading_does_not_need_a_walk():
+    state = BrainState(stats=Stats(), position=(0, 2))
+    state.decision = Choice(reason="nieuwsgierig", action="read_article")
+
+    assert NavigationModule(world(), NeverWander()).run(state) is False
+
+    assert state.path == []
+    assert state.decision is not None
 
 
 def test_idle_balto_sometimes_wanders():
@@ -174,6 +185,22 @@ def test_reply_shows_a_speech_bubble_for_a_while(monkeypatch):
     assert state.speech == "@Mark Hoi!"
     BodyModule().run(state)
     assert state.speech is None
+
+
+def test_balto_remembers_the_last_article(monkeypatch):
+    monkeypatch.setattr(actions, "mark_article_read", lambda *args: None)
+    state = BrainState(stats=Stats())
+    state.decision = Choice(reason="nieuwsgierig", action="read_article")
+    state.article = {"id": 3, "title": "Zeehond gered", "source": "nu.nl", "url": "https://www.nu.nl/3"}
+    state.reading = {"summary": "A seal was rescued.", "topic": "animals", "rating": 8, "reaction": "Lief!"}
+
+    ActingModule().run(state)
+    state.start_tick(2, 0)
+
+    assert state.article is None
+    assert state.last_article is not None
+    assert state.last_article["url"] == "https://www.nu.nl/3"
+    assert state.speech_queue == "“Zeehond gered” — Lief!"
 
 
 def test_reaction_waits_until_reading_is_done():
