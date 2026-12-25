@@ -114,6 +114,23 @@ def init_db():
                 day INTEGER NOT NULL
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS wishes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                wish_date TEXT NOT NULL,
+                day INTEGER NOT NULL,
+                tick INTEGER NOT NULL,
+                interest TEXT NOT NULL,
+                capability TEXT NOT NULL,
+                wish TEXT NOT NULL,
+                reason TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',
+                note TEXT,
+                granted_at DATETIME,
+                noticed BOOL NOT NULL DEFAULT 0
+            )
+        """)
         if add_column_if_missing(conn, "message_board", "answered", "BOOL NOT NULL DEFAULT 0"):
             conn.execute("UPDATE message_board SET answered = read")
         add_column_if_missing(conn, "reflections", "until_event_id", "INTEGER NOT NULL DEFAULT 0")
@@ -493,6 +510,54 @@ def save_interest(topic: str, weight: float, embedding: list[float]):
             """,
             (topic, weight, to_blob(embedding)),
         )
+
+
+# ---------- wishes ----------
+
+def add_wish(wish_date: str, day: int, tick: int, interest: str, capability: str, wish: str, reason: str):
+    with db_lock, conn:
+        conn.execute(
+            """
+            INSERT INTO wishes (wish_date, day, tick, interest, capability, wish, reason)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (wish_date, day, tick, interest, capability, wish, reason),
+        )
+
+
+def has_wish_on(wish_date: str) -> bool:
+    with db_lock:
+        row = conn.execute("SELECT 1 FROM wishes WHERE wish_date = ?", (wish_date,)).fetchone()
+    return row is not None
+
+
+def load_wishes(limit: int = 50) -> list[dict]:
+    with db_lock:
+        rows = conn.execute("SELECT * FROM wishes ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    return [dict(row) for row in rows]
+
+
+def grant_wish(wish_id: int, note: str | None = None) -> bool:
+    with db_lock, conn:
+        cur = conn.execute(
+            """
+            UPDATE wishes SET status = 'granted', note = ?, granted_at = CURRENT_TIMESTAMP, noticed = 0
+            WHERE id = ? AND status = 'open'
+            """,
+            (note, wish_id),
+        )
+    return cur.rowcount == 1
+
+
+def load_unnoticed_grants() -> list[dict]:
+    with db_lock:
+        rows = conn.execute("SELECT * FROM wishes WHERE status = 'granted' AND noticed = 0 ORDER BY id").fetchall()
+    return [dict(row) for row in rows]
+
+
+def set_wish_noticed(wish_id: int):
+    with db_lock, conn:
+        conn.execute("UPDATE wishes SET noticed = 1 WHERE id = ?", (wish_id,))
 
 
 if __name__ == "__main__":

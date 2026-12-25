@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import BrainPanel from "@/components/BrainPanel";
 import GardenScreen from "@/components/GardenScreen";
-import { Messages, PanelSkeleton } from "@/components/ServerPanels";
+import { Dashboard, Messages, PanelSkeleton } from "@/components/ServerPanels";
 import SimulationProvider from "@/components/SimulationProvider";
 import StatsPanel from "@/components/StatsPanel";
 
@@ -16,6 +16,11 @@ export default function Home() {
         }
         brain={<BrainPanel />}
         stats={<StatsPanel />}
+        dashboard={
+          <Suspense fallback={<PanelSkeleton title="Dashboard" />}>
+            <Dashboard />
+          </Suspense>
+        }
       />
     </SimulationProvider>
   );

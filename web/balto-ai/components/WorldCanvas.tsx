@@ -11,6 +11,12 @@ const DOG_HEADROOM = 4;
 const BALL = 8;
 const MS_PER_TILE = 300;
 const ROLL_MS_PER_TILE = 150;
+const HAT_PAD = 8;
+const HAT_H = DOG_H + HAT_PAD;
+const TREE_TILE = { x: 21, y: 3 };
+const LIGHT_COLORS = ["#ff4d4d", "#ffd23f", "#4dd06a", "#4da6ff"];
+const LIGHT_SPACING = 12;
+const LIGHT_Y = 7;
 
 const ANIMATIONS: Record<string, { frames: number[]; fps: number }> = {
   idle: { frames: [0, 1], fps: 2 },
@@ -56,7 +62,14 @@ function along(points: Point[], distance: number) {
   return { x: last.x, y: last.y, dx: 0, done: true };
 }
 
-type Scene = { map: TiledMap; background: HTMLCanvasElement; dog: HTMLImageElement; ball: HTMLImageElement };
+type Scene = {
+  map: TiledMap;
+  background: HTMLCanvasElement;
+  dog: HTMLImageElement;
+  ball: HTMLImageElement;
+  hat?: HTMLImageElement;
+  tree?: HTMLImageElement;
+};
 
 function loadImage(src: string) {
   return new Promise<HTMLImageElement>((resolve, reject) => {
@@ -67,7 +80,7 @@ function loadImage(src: string) {
   });
 }
 
-function drawBackground(map: TiledMap, tiles: HTMLImageElement) {
+function drawLayers(map: TiledMap, tiles: HTMLImageElement, include: (layer: TiledLayer) => boolean) {
   const canvas = document.createElement("canvas");
   canvas.width = map.width * TILE;
   canvas.height = map.height * TILE;
@@ -75,7 +88,7 @@ function drawBackground(map: TiledMap, tiles: HTMLImageElement) {
   const { firstgid, columns } = map.tilesets[0];
 
   for (const layer of map.layers) {
-    if (layer.type !== "tilelayer" || !layer.visible || !layer.data) continue;
+    if (layer.type !== "tilelayer" || !layer.visible || !layer.data || !include(layer)) continue;
     layer.data.forEach((gid, i) => {
       if (!gid) return;
       const index = gid - firstgid;
@@ -93,6 +106,83 @@ function drawBackground(map: TiledMap, tiles: HTMLImageElement) {
     });
   }
   return canvas;
+}
+
+function snowCover(canvas: HTMLCanvasElement, map: TiledMap, tiles: HTMLImageElement) {
+  const { width: w, height: h } = canvas;
+  const decor = drawLayers(map, tiles, (layer) => layer.name === "decor").getContext("2d")!.getImageData(0, 0, w, h).data;
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.getImageData(0, 0, w, h);
+  const out = image.data;
+  const solid = (x: number, y: number) => y >= 0 && y < h && decor[(y * w + x) * 4 + 3] > 0;
+  const paint = (x: number, y: number, [r, g, b]: number[]) => {
+    const i = (y * w + x) * 4;
+    out[i] = r;
+    out[i + 1] = g;
+    out[i + 2] = b;
+  };
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (solid(x, y)) continue;
+      const i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) out[i + c] = Math.round(out[i + c] * 0.8 + 255 * 0.2);
+    }
+  }
+
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < (w * h) / 30; n++) {
+    const x = Math.floor(random() * w);
+    const y = Math.floor(random() * h);
+    if (solid(x, y)) continue;
+    paint(x, y, [240, 246, 252]);
+    if (random() < 0.3 && x + 1 < w && !solid(x + 1, y)) paint(x + 1, y, [226, 236, 246]);
+  }
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!solid(x, y) || solid(x, y - 1)) continue;
+      paint(x, y, [244, 249, 255]);
+      if (solid(x, y + 1)) paint(x, y + 1, [214, 228, 240]);
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
+function drawBackground(map: TiledMap, tiles: HTMLImageElement, snowy: boolean) {
+  const canvas = drawLayers(map, tiles, () => true);
+  if (snowy) snowCover(canvas, map, tiles);
+  return canvas;
+}
+
+function drawLights(ctx: CanvasRenderingContext2D, map: TiledMap, now: number, glow: number) {
+  const y = LIGHT_Y * SCALE;
+  ctx.strokeStyle = "#1d2b1d";
+  ctx.lineWidth = SCALE;
+  ctx.beginPath();
+  for (let x = TILE; x <= (map.width - 1) * TILE; x += 2) {
+    const sag = Math.sin(((x - TILE) / (LIGHT_SPACING * 2)) * Math.PI) ** 2 * 3;
+    if (x === TILE) ctx.moveTo(x * SCALE, (LIGHT_Y + sag - 2) * SCALE);
+    else ctx.lineTo(x * SCALE, (LIGHT_Y + sag - 2) * SCALE);
+  }
+  ctx.stroke();
+
+  for (let i = 0, x = TILE + LIGHT_SPACING; x < (map.width - 1) * TILE; i++, x += LIGHT_SPACING * 2) {
+    const color = LIGHT_COLORS[i % LIGHT_COLORS.length];
+    const on = Math.floor(now / 700 + i) % 3 !== 0;
+    const cx = x * SCALE;
+    const cy = y + 2 * SCALE;
+    if (on && glow > 0) {
+      const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 6 * SCALE);
+      halo.addColorStop(0, `${color}${Math.round(glow * 170).toString(16).padStart(2, "0")}`);
+      halo.addColorStop(1, `${color}00`);
+      ctx.fillStyle = halo;
+      ctx.fillRect(cx - 6 * SCALE, cy - 6 * SCALE, 12 * SCALE, 12 * SCALE);
+    }
+    ctx.fillStyle = on ? color : "#3a3a3a";
+    ctx.fillRect(cx - SCALE, cy - SCALE, 2 * SCALE, 3 * SCALE);
+  }
 }
 
 function daylight(state: SimState | null) {
@@ -152,7 +242,7 @@ function bubble(ctx: CanvasRenderingContext2D, text: string, centerX: number, bo
   lines.forEach((l, i) => ctx.fillText(l, x + padding, y + padding + i * lineHeight));
 }
 
-export default function WorldCanvas({ className = "" }: { className?: string }) {
+export default function WorldCanvas({ className = "", christmas = false }: { className?: string; christmas?: boolean }) {
   const { state } = useSimulation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef<SimState | null>(null);
@@ -173,9 +263,11 @@ export default function WorldCanvas({ className = "" }: { className?: string }) 
       loadImage("/api/world/tiles"),
       loadImage("/world/balto.png"),
       loadImage("/world/ball.png"),
+      christmas ? loadImage("/world/balto_hat.png") : undefined,
+      christmas ? loadImage("/world/xmas_tree.png") : undefined,
     ])
-      .then(([map, tiles, dog, ball]) => {
-        if (!cancelled) setScene({ map, background: drawBackground(map, tiles), dog, ball });
+      .then(([map, tiles, dog, ball, hat, tree]) => {
+        if (!cancelled) setScene({ map, background: drawBackground(map, tiles, christmas), dog, ball, hat, tree });
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message);
@@ -183,13 +275,19 @@ export default function WorldCanvas({ className = "" }: { className?: string }) 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [christmas]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!scene || !canvas) return;
     const ctx = canvas.getContext("2d")!;
-    const { map, background, dog, ball } = scene;
+    const { map, background, dog, ball, hat, tree } = scene;
+    const drawTree = () => {
+      if (!tree) return;
+      const left = (TREE_TILE.x * TILE + TILE / 2 - tree.width / 2) * SCALE;
+      const top = ((TREE_TILE.y + 1) * TILE - tree.height) * SCALE;
+      ctx.drawImage(tree, left, top, tree.width * SCALE, tree.height * SCALE);
+    };
     canvas.width = map.width * TILE * SCALE;
     canvas.height = map.height * TILE * SCALE;
 
@@ -222,6 +320,8 @@ export default function WorldCanvas({ className = "" }: { className?: string }) 
 
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(background, 0, 0, canvas.width, canvas.height);
+      const dogBehindTree = !!world && world.y < TREE_TILE.y;
+      if (!dogBehindTree) drawTree();
 
       if (world) {
         const spot = along(walk.points, (now - walk.start) / MS_PER_TILE);
@@ -282,19 +382,22 @@ export default function WorldCanvas({ className = "" }: { className?: string }) 
           ctx.translate(screenX, screenY);
         }
         ctx.drawImage(dog, frame * DOG_W, 0, DOG_W, DOG_H, 0, 0, DOG_W * SCALE, DOG_H * SCALE);
+        if (hat) ctx.drawImage(hat, frame * DOG_W, 0, DOG_W, HAT_H, 0, -HAT_PAD * SCALE, DOG_W * SCALE, HAT_H * SCALE);
         ctx.restore();
+        if (dogBehindTree) drawTree();
         if (frontBall) drawBall(frontBall.x, frontBall.y, frontBall.frame);
 
         const centerX = screenX + (DOG_W * SCALE) / 2;
+        const headTop = screenY - (hat ? 6 * SCALE : 0);
         const icon = world.celebrating
           ? "✨"
           : (brain?.active && THOUGHTS[brain.active]) || POSE_ICONS[pose] || (brain?.want ? "🎯" : undefined);
         if (world.speech) {
-          bubble(ctx, world.speech, centerX, screenY, 260);
+          bubble(ctx, world.speech, centerX, headTop, 260);
         } else if (icon) {
           ctx.font = "26px ui-sans-serif, system-ui, sans-serif";
           ctx.textBaseline = "bottom";
-          ctx.fillText(icon, centerX + 10, screenY + 4 + Math.sin(now / 300) * 3);
+          ctx.fillText(icon, centerX + 10, headTop + 4 + Math.sin(now / 300) * 3);
         }
       }
 
@@ -303,13 +406,14 @@ export default function WorldCanvas({ className = "" }: { className?: string }) 
         ctx.fillStyle = `rgba(16, 24, 72, ${dark})`;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
+      if (christmas) drawLights(ctx, map, now, Math.min(1, 0.35 + dark * 2.5));
 
       frameId = requestAnimationFrame(render);
     };
 
     frameId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(frameId);
-  }, [scene]);
+  }, [scene, christmas]);
 
   if (error) return <p className="p-4 text-sm text-red-600">{error}</p>;
 

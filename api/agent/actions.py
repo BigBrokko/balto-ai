@@ -147,9 +147,9 @@ EXECUTER = {
 }
 
 EFFECTS = {
-    "eat":   {"fullness": 30},
-    "sleep": {"energy": 40},
-    "drink": {"hydration": 35},
+    "eat":   {"fullness": 50},
+    "sleep": {"energy": 50},
+    "drink": {"hydration": 50},
     #"talk":  {"mood": 5, "excitement": 10},
     "read_message_board": {"mood": 5, "excitement": 5},
     "reply_to_message": {"mood": 15, "excitement": 20},

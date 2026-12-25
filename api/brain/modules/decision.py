@@ -12,6 +12,8 @@ from core import llm
 
 
 NUM_CTX = 8192
+VERY_BORED = 10
+PLAY_ENERGY = 25
 
 
 class DecisionModule:
@@ -30,7 +32,10 @@ class DecisionModule:
         now = self.clock()
         if not state.urgent and self.last_thought is not None and now - self.last_thought < self.think_every:
             minutes = math.ceil((self.think_every - (now - self.last_thought)) / 60)
-            state.decision = Choice(reason=f"decision: resting, next thought in {minutes} min", action="skip", importance=1)
+            if state.bored and state.stats.excitement < VERY_BORED and state.stats.energy >= PLAY_ENERGY:
+                state.decision = Choice(reason="decision: so bored, grabbing my ball", action="play", importance=1)
+            else:
+                state.decision = Choice(reason=f"decision: resting, next thought in {minutes} min", action="skip", importance=1)
             return True
         self.last_thought = now
         stats = ", ".join(f"{n}: {v:.0f}" for n, v in state.stats.return_stats().items())

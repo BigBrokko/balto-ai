@@ -1,3 +1,4 @@
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -82,3 +83,19 @@ def test_person_card_is_in_prompt(monkeypatch):
 def test_feelings_in_words():
     assert describe_feelings(Stats(energy=10)) == "vrolijk, moe, enthousiast"
     assert describe_feelings(Stats(mood=50, excitement=50)) == "rustig"
+
+
+@pytest.mark.parametrize(("today", "festive"), [
+    (date(2026, 12, 25), True),
+    (date(2027, 1, 1), True),
+    (date(2027, 1, 2), False),
+    (date(2026, 11, 30), False),
+])
+def test_christmas_only_until_new_year(monkeypatch, today, festive):
+    calls = []
+    monkeypatch.setattr(writer_module.llm, "chat", fake_chat("Hoi!", calls))
+
+    WriterModule("nep", today=lambda: today).run(reply_state())
+
+    assert ("kerstmuts" in calls[0]["messages"][1]["content"]) is festive
+
