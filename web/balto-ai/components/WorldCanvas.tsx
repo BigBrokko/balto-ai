@@ -17,6 +17,8 @@ const TREE_TILE = { x: 21, y: 3 };
 const LIGHT_COLORS = ["#ff4d4d", "#ffd23f", "#4dd06a", "#4da6ff"];
 const LIGHT_SPACING = 12;
 const LIGHT_Y = 7;
+const HALO = 6 * SCALE;
+const FRAME_MS = 1000 / 30;
 
 const ANIMATIONS: Record<string, { frames: number[]; fps: number }> = {
   idle: { frames: [0, 1], fps: 2 },
@@ -156,32 +158,44 @@ function drawBackground(map: TiledMap, tiles: HTMLImageElement, snowy: boolean) 
   return canvas;
 }
 
-function drawLights(ctx: CanvasRenderingContext2D, map: TiledMap, now: number, glow: number) {
+type Lights = { wire: Path2D; halos: HTMLCanvasElement[] };
+
+function prepareLights(map: TiledMap): Lights {
+  const wire = new Path2D();
+  for (let x = TILE; x <= (map.width - 1) * TILE; x += 2) {
+    const sag = Math.sin(((x - TILE) / (LIGHT_SPACING * 2)) * Math.PI) ** 2 * 3;
+    if (x === TILE) wire.moveTo(x * SCALE, (LIGHT_Y + sag - 2) * SCALE);
+    else wire.lineTo(x * SCALE, (LIGHT_Y + sag - 2) * SCALE);
+  }
+  const halos = LIGHT_COLORS.map((color) => {
+    const halo = document.createElement("canvas");
+    halo.width = halo.height = HALO * 2;
+    const ctx = halo.getContext("2d")!;
+    const gradient = ctx.createRadialGradient(HALO, HALO, 0, HALO, HALO, HALO);
+    gradient.addColorStop(0, `${color}aa`);
+    gradient.addColorStop(1, `${color}00`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, HALO * 2, HALO * 2);
+    return halo;
+  });
+  return { wire, halos };
+}
+
+function drawLights(ctx: CanvasRenderingContext2D, map: TiledMap, lights: Lights, now: number, glow: number) {
   const y = LIGHT_Y * SCALE;
   ctx.strokeStyle = "#1d2b1d";
   ctx.lineWidth = SCALE;
-  ctx.beginPath();
-  for (let x = TILE; x <= (map.width - 1) * TILE; x += 2) {
-    const sag = Math.sin(((x - TILE) / (LIGHT_SPACING * 2)) * Math.PI) ** 2 * 3;
-    if (x === TILE) ctx.moveTo(x * SCALE, (LIGHT_Y + sag - 2) * SCALE);
-    else ctx.lineTo(x * SCALE, (LIGHT_Y + sag - 2) * SCALE);
-  }
-  ctx.stroke();
+  ctx.stroke(lights.wire);
 
+  ctx.globalAlpha = glow;
   for (let i = 0, x = TILE + LIGHT_SPACING; x < (map.width - 1) * TILE; i++, x += LIGHT_SPACING * 2) {
-    const color = LIGHT_COLORS[i % LIGHT_COLORS.length];
+    if (Math.floor(now / 700 + i) % 3 !== 0) ctx.drawImage(lights.halos[i % LIGHT_COLORS.length], x * SCALE - HALO, y + 2 * SCALE - HALO);
+  }
+  ctx.globalAlpha = 1;
+  for (let i = 0, x = TILE + LIGHT_SPACING; x < (map.width - 1) * TILE; i++, x += LIGHT_SPACING * 2) {
     const on = Math.floor(now / 700 + i) % 3 !== 0;
-    const cx = x * SCALE;
-    const cy = y + 2 * SCALE;
-    if (on && glow > 0) {
-      const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, 6 * SCALE);
-      halo.addColorStop(0, `${color}${Math.round(glow * 170).toString(16).padStart(2, "0")}`);
-      halo.addColorStop(1, `${color}00`);
-      ctx.fillStyle = halo;
-      ctx.fillRect(cx - 6 * SCALE, cy - 6 * SCALE, 12 * SCALE, 12 * SCALE);
-    }
-    ctx.fillStyle = on ? color : "#3a3a3a";
-    ctx.fillRect(cx - SCALE, cy - SCALE, 2 * SCALE, 3 * SCALE);
+    ctx.fillStyle = on ? LIGHT_COLORS[i % LIGHT_COLORS.length] : "#3a3a3a";
+    ctx.fillRect(x * SCALE - SCALE, y + SCALE, 2 * SCALE, 3 * SCALE);
   }
 }
 
@@ -290,6 +304,13 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
     };
     canvas.width = map.width * TILE * SCALE;
     canvas.height = map.height * TILE * SCALE;
+    const scaled = document.createElement("canvas");
+    scaled.width = canvas.width;
+    scaled.height = canvas.height;
+    const scaledCtx = scaled.getContext("2d")!;
+    scaledCtx.imageSmoothingEnabled = false;
+    scaledCtx.drawImage(background, 0, 0, canvas.width, canvas.height);
+    const lights = christmas ? prepareLights(map) : null;
 
     const walk = { points: [] as Point[], start: 0, toX: -1, toY: -1 };
     const roll = { fromX: -1, fromY: -1, toX: -1, toY: -1, start: 0, duration: 1 };
@@ -298,8 +319,12 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
       ctx.drawImage(ball, frame * BALL, 0, BALL, BALL, x * SCALE, y * SCALE, BALL * SCALE, BALL * SCALE);
     };
     let frameId = 0;
+    let lastFrame = 0;
 
     const render = (now: number) => {
+      frameId = requestAnimationFrame(render);
+      if (now - lastFrame < FRAME_MS - 2) return;
+      lastFrame = now;
       const sim = stateRef.current;
       const brain = sim?.brain;
       const world = brain?.world;
@@ -319,7 +344,7 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
       }
 
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(background, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(scaled, 0, 0);
       const dogBehindTree = !!world && world.y < TREE_TILE.y;
       if (!dogBehindTree) drawTree();
 
@@ -406,9 +431,7 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
         ctx.fillStyle = `rgba(16, 24, 72, ${dark})`;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
-      if (christmas) drawLights(ctx, map, now, Math.min(1, 0.35 + dark * 2.5));
-
-      frameId = requestAnimationFrame(render);
+      if (lights) drawLights(ctx, map, lights, now, Math.min(1, 0.35 + dark * 2.5));
     };
 
     frameId = requestAnimationFrame(render);

@@ -4,6 +4,10 @@ import { useEffect, useRef } from "react";
 
 type Flake = { x: number; y: number; r: number; speed: number; phase: number };
 
+const MAX_FLAKES = 150;
+const FRAME_MS = 1000 / 30;
+const RESOLUTION = 0.5;
+
 export default function Snow() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -15,13 +19,13 @@ export default function Snow() {
     let flakes: Flake[] = [];
 
     const resize = () => {
-      canvas.width = canvas.clientWidth;
-      canvas.height = canvas.clientHeight;
-      const count = Math.min(220, Math.round((canvas.width * canvas.height) / 9000));
+      canvas.width = Math.round(canvas.clientWidth * RESOLUTION);
+      canvas.height = Math.round(canvas.clientHeight * RESOLUTION);
+      const count = Math.min(MAX_FLAKES, Math.round((canvas.width * canvas.height) / (12000 * RESOLUTION * RESOLUTION)));
       flakes = Array.from({ length: count }, () => ({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        r: 1 + Math.random() * 2.2,
+        r: (1 + Math.random() * 2.2) * RESOLUTION,
         speed: 0.4 + Math.random() * 0.9,
         phase: Math.random() * Math.PI * 2,
       }));
@@ -30,18 +34,21 @@ export default function Snow() {
     const draw = (now: number) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+      ctx.beginPath();
       for (const f of flakes) {
         const x = f.x + Math.sin(now / 1500 + f.phase) * 12 * f.r;
-        ctx.beginPath();
+        ctx.moveTo(x + f.r, f.y);
         ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
       }
+      ctx.fill();
     };
 
     let last = performance.now();
     let frameId = 0;
     const tick = (now: number) => {
-      const dt = Math.min(50, now - last) / 16;
+      frameId = requestAnimationFrame(tick);
+      if (now - last < FRAME_MS - 2) return;
+      const dt = Math.min(100, now - last) / 16;
       last = now;
       for (const f of flakes) {
         f.y += f.speed * f.r * 0.6 * dt;
@@ -51,7 +58,6 @@ export default function Snow() {
         }
       }
       draw(now);
-      frameId = requestAnimationFrame(tick);
     };
 
     resize();
