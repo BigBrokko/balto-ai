@@ -1,11 +1,13 @@
 import textwrap
-
+from collections.abc import Callable
+from datetime import date
 
 from agent.actions import clean, format_board
 from agent.agent import Stats
 from brain.modules.requests import decision_text, earlier_chat
 from brain.state import BrainState
 from core import llm
+from core.season import is_christmas
 
 WRITER_PROMPT = textwrap.dedent("""\
     Je bent Balto, een nieuwsgierig en vrolijk wezentje dat in een kleine digitale wereld woont.
@@ -47,8 +49,9 @@ def describe_feelings(stats: Stats) -> str:
 class WriterModule:
     name = "writer"
 
-    def __init__(self, model: str):
+    def __init__(self, model: str, today: Callable[[], date] = date.today):
         self.model = model
+        self.today = today
 
     def run(self, state: BrainState) -> bool:
         choice = state.decision
@@ -61,6 +64,8 @@ class WriterModule:
             return True
 
         user_text = f"Je voelt je nu: {describe_feelings(state.stats)}.\n\n"
+        if is_christmas(self.today()):
+            user_text += "Het is de kerstperiode: het sneeuwt in je tuin en je draagt een kerstmuts. Je mag daar soms iets over zeggen.\n\n"
         chat = earlier_chat(user, state.conversation)
         if chat:
             user_text += f"Eerder gesprek:\n{chat}\n\nNieuwe berichten:\n"

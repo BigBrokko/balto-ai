@@ -1,5 +1,6 @@
 import { connection } from "next/server";
-import { getLatestEvents, getLatestMessages } from "@/lib/db";
+import { getDashboard, getLatestEvents, getLatestMessages } from "@/lib/db";
+import DashboardPanel from "@/components/DashboardPanel";
 import EventsPanel from "@/components/EventsPanel";
 import MessageBoard from "@/components/MessageBoard";
 
@@ -13,6 +14,11 @@ export async function Messages() {
   await connection();
   const messages = getLatestMessages();
   return <MessageBoard initialMessages={messages} />;
+}
+
+export async function Dashboard() {
+  await connection();
+  return <DashboardPanel initial={getDashboard()} />;
 }
 
 export function PanelSkeleton({ title }: { title: string }) {

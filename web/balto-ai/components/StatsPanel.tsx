@@ -1,6 +1,7 @@
 "use client";
 
 import { useSimulation } from "@/components/SimulationProvider";
+import WantsList from "@/components/WantsList";
 
 export default function StatsPanel() {
   const { state, connected } = useSimulation();
@@ -32,32 +33,7 @@ export default function StatsPanel() {
       </div>
 
       <h3 className="mb-2 mt-6 font-bold">Today&apos;s wants</h3>
-      {state?.brain?.wants?.length ? (
-        <ul className="space-y-2">
-          {state.brain.wants.map((want) => {
-            const done = want.status === "done";
-            return (
-              <li key={want.description} className="text-sm">
-                <div className="mb-1 flex items-center gap-2">
-                  <span>{done ? "✅" : "🎯"}</span>
-                  <span className={`flex-1 ${done ? "text-gray-500 line-through" : ""}`}>{want.description}</span>
-                  <span className="text-xs text-gray-500">
-                    {want.progress}/{want.target}
-                  </span>
-                </div>
-                <div className="h-2 overflow-hidden rounded border-2 border-black">
-                  <div
-                    className={`h-full transition-[width] duration-300 ${done ? "bg-amber-400" : "bg-sky-500"}`}
-                    style={{ width: `${Math.min(100, (want.progress / want.target) * 100)}%` }}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-sm text-gray-500">No wants yet. Balto makes plans when he wakes up.</p>
-      )}
+      <WantsList wants={state?.brain?.wants} />
     </section>
   );
 }

@@ -122,3 +122,29 @@ def test_visitors_never_wait(monkeypatch):
     assert state.decision is not None
     assert state.decision.action == "reply_to_message"
 
+
+def test_very_bored_balto_grabs_his_ball_while_resting(monkeypatch):
+    calls = []
+    monkeypatch.setattr(decision_module.llm, "chat", fake_chat(json.dumps({"reason": "x", "action": "read_message_board"}), calls))
+    clock = Clock()
+    module = DecisionModule("nep", think_every=600, clock=clock)
+    module.run(bored_state())
+
+    clock.now += 60
+    very_bored = bored_state()
+    very_bored.bored = True
+    very_bored.stats.excitement = 5
+    module.run(very_bored)
+
+    tired = bored_state()
+    tired.bored = True
+    tired.stats.excitement = 5
+    tired.stats.energy = 10
+    module.run(tired)
+
+    assert len(calls) == 1
+    assert very_bored.decision is not None
+    assert very_bored.decision.action == "play"
+    assert tired.decision is not None
+    assert tired.decision.action == "skip"
+
