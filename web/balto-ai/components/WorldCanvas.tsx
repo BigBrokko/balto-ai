@@ -15,7 +15,7 @@ const ORIGIN_Y = 61;
 const SHEET_COLUMNS = 10;
 const BALL = 16;
 const BALL_FRAMES = 4;
-const MOUTH = 34;
+const NOSE = 35;
 
 const MS_PER_TILE = 300;
 const ROLL_MS_PER_TILE = 150;
@@ -25,6 +25,8 @@ const BUBBLE_MARGIN = 8;
 const LIGHT_COLORS = ["#ff4d4d", "#ffd23f", "#35c26a", "#3f97ff"];
 const LIGHT_SPACING = 14;
 const HALO = 12;
+
+type Animation = { frames: number; fps: number; head: number; cell?: { w: number; h: number; x: number; y: number } };
 
 const ANIMATIONS = {
   sit: { frames: 69, fps: 12, head: 45 },
@@ -36,17 +38,38 @@ const ANIMATIONS = {
   listen: { frames: 60, fps: 12, head: 45 },
   eat: { frames: 15, fps: 12, head: 32 },
   read: { frames: 30, fps: 12, head: 40 },
-};
+  jump: { frames: 16, fps: 14, head: 54, cell: { w: 110, h: 96, x: 55, y: 85 } },
+} satisfies Record<string, Animation>;
 type AnimationName = keyof typeof ANIMATIONS;
 const ANIMATION_NAMES = Object.keys(ANIMATIONS) as AnimationName[];
 const HAT_HEIGHT = 14;
+
+// Sprong per beeldje: door de poten, voorpoten op, afzetten met de achterpoten, landen op de voorpoten
+const JUMP_LIFT = [0, 0, 0, 0, 0, 1, 8, 13, 15, 13, 7, 0, 0, 0, 0, 0];
+const JUMP_UP = 3;
+const JUMP_DOWN = 14;
+
+// Balto kopt de bal bovenin zijn sprong. Daarna valt de bal en stuitert hij terug naar zijn neus.
+const HIT = 7.5 / JUMP_LIFT.length;
+const HIT_HEIGHT = 40;
+const FALL = 0.62;
+const BOUNCE = 1 - FALL;
+const GRAVITY = (2 * HIT_HEIGHT) / BOUNCE ** 2;
+
+function ballLift(jumps: number) {
+  if (jumps < HIT - BOUNCE) return 0;
+  const t = (jumps - HIT + 1) % 1;
+  if (t >= FALL) return HIT_HEIGHT - (GRAVITY * (1 - t) ** 2) / 2;
+  const speed = (GRAVITY * FALL) / 2 - HIT_HEIGHT / FALL;
+  return HIT_HEIGHT + speed * t - (GRAVITY * t ** 2) / 2;
+}
 
 const POSES: Record<string, AnimationName> = {
   walk: "walk",
   sleep: "sleep",
   eat: "eat",
   read: "read",
-  play: "stand",
+  play: "jump",
 };
 
 const THOUGHTS: Record<string, IconName> = {
@@ -187,7 +210,8 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
     const halos = christmas ? makeHalos() : null;
 
     const walk = { points: [] as Point[], start: 0, toX: -1, toY: -1 };
-    const roll = { fromX: -1, fromY: -1, toX: -1, toY: -1, start: 0, duration: 1 };
+    const roll = { fromX: -1, fromY: -1, toX: -1, toY: -1, start: 0, duration: 1, lift: 0 };
+    let jumpStart: number | null = null;
 
     // Voorwerpen die dichterbij staan dan `row` komen voor Balto en de bal
     const drawInFrontOf = (row: number, x: number, y: number, w: number, h: number) => {
@@ -252,17 +276,25 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
 
         let name = POSES[pose];
         if (!name) {
-          if (world.celebrating) name = "stand";
+          if (world.celebrating) name = "jump";
           else if (world.speech) name = "talk";
           else if (thought) name = "think";
           else name = brain?.conversation_with ? "listen" : "sit";
         }
-        const { frames, fps, head } = ANIMATIONS[name];
-        const frame = Math.floor((now / 1000) * fps) % frames;
+
+        // Een sprong begint altijd vooraan, en hij maakt hem af tot hij weer op vier poten staat
+        const jumpFrame = jumpStart === null ? 0 : Math.floor(((now - jumpStart) / 1000) * ANIMATIONS.jump.fps) % ANIMATIONS.jump.frames;
+        if (jumpFrame >= JUMP_UP && jumpFrame <= JUMP_DOWN) name = "jump";
+        if (name !== "jump") jumpStart = null;
+        else jumpStart ??= now;
+
+        const { frames, fps, head, cell = { w: DOG_W, h: DOG_H, x: ORIGIN_X, y: ORIGIN_Y } }: Animation = ANIMATIONS[name];
+        const elapsed = ((now - (jumpStart ?? 0)) / 1000) * fps;
+        const frame = Math.floor(elapsed) % frames;
+        const lift = name === "jump" ? JUMP_LIFT[frame] : 0;
 
         const dogX = Math.round(LEFT + (spot.x + 0.5) * TILE);
         const dogY = Math.round(TOP + (spot.y + 1) * TILE - 1);
-        const hop = pose === "play" || (world.celebrating && !moving && !POSES[pose]) ? Math.round(Math.abs(Math.sin(now / 160)) * 4) : 0;
 
         let frontBall: (() => void) | null = null;
         if (world.ball) {
@@ -276,23 +308,25 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
             draw = () => drawBall(toX, toY, 0, 0);
             inFront = false;
           } else if (pose === "play") {
-            const x = dogX + (facing === "right" ? MOUTH : -MOUTH);
-            const lift = Math.abs(Math.sin(now / 160)) * 20;
-            draw = () => drawBall(x, dogY, lift, Math.floor(now / 120));
-            Object.assign(roll, { fromX: x, fromY: dogY, toX: restX, toY: restY, start: now });
+            const x = dogX + (facing === "right" ? NOSE : -NOSE);
+            const height = ballLift(elapsed / frames);
+            draw = () => drawBall(x, dogY, height, height ? Math.floor(now / 120) : 0);
+            Object.assign(roll, { fromX: x, fromY: dogY, toX: restX, toY: restY, start: now, lift: height });
             roll.duration = Math.max(300, (Math.hypot(restX - x, restY - dogY) / TILE) * ROLL_MS_PER_TILE);
             inFront = true;
           } else {
             if (roll.toX < 0) Object.assign(roll, { fromX: restX, fromY: restY, toX: restX, toY: restY, start: now });
-            if (restX !== roll.toX || restY !== roll.toY) {
-              Object.assign(roll, { fromX: roll.toX, fromY: roll.toY, toX: restX, toY: restY, start: now });
-              roll.duration = Math.max(300, (Math.hypot(restX - roll.fromX, restY - roll.fromY) / TILE) * ROLL_MS_PER_TILE);
-            }
-            const t = Math.min(1, (now - roll.start) / roll.duration);
-            const eased = 1 - (1 - t) ** 2;
+            const rolled = Math.min(1, (now - roll.start) / roll.duration);
+            const eased = 1 - (1 - rolled) ** 2;
             const x = roll.fromX + (roll.toX - roll.fromX) * eased;
             const y = roll.fromY + (roll.toY - roll.fromY) * eased;
-            draw = () => drawBall(x, y, 0, t < 1 ? Math.floor(now / 70) : 0);
+            const height = Math.max(0, roll.lift - ((now - roll.start) / 50) ** 2);
+            const kicked = restX !== roll.toX || restY !== roll.toY;
+            if (kicked) {
+              Object.assign(roll, { fromX: x, fromY: y, toX: restX, toY: restY, start: now, lift: height });
+              roll.duration = Math.max(300, (Math.hypot(restX - x, restY - y) / TILE) * ROLL_MS_PER_TILE);
+            }
+            draw = () => drawBall(x, y, height, kicked || rolled < 1 ? Math.floor(now / 70) : 0);
             inFront = y > dogY;
           }
 
@@ -300,23 +334,23 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
           else draw();
         }
 
-        shadow(dogX, dogY, 24);
+        shadow(dogX, dogY, 24 - Math.round(lift / 3));
         ctx.save();
-        ctx.translate(dogX, dogY - hop);
+        ctx.translate(dogX, dogY - lift);
         if (facing === "left") ctx.scale(-1, 1);
         ctx.drawImage(
           scene.dog[name],
-          (frame % SHEET_COLUMNS) * DOG_W,
-          Math.floor(frame / SHEET_COLUMNS) * DOG_H,
-          DOG_W,
-          DOG_H,
-          -ORIGIN_X,
-          -ORIGIN_Y,
-          DOG_W,
-          DOG_H,
+          (frame % SHEET_COLUMNS) * cell.w,
+          Math.floor(frame / SHEET_COLUMNS) * cell.h,
+          cell.w,
+          cell.h,
+          -cell.x,
+          -cell.y,
+          cell.w,
+          cell.h,
         );
         ctx.restore();
-        drawInFrontOf(spot.y + 1.05, dogX - ORIGIN_X, dogY - ORIGIN_Y, DOG_W, DOG_H);
+        drawInFrontOf(spot.y + 1.05, dogX - cell.x, dogY - lift - cell.y, cell.w, cell.h);
         frontBall?.();
 
         const headX = dogX + (facing === "right" ? 12 : -12);
