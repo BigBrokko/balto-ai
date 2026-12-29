@@ -2,7 +2,7 @@
 
 Version 1.0
 
-Balto is a virtual brown dachshund who lives in a small pixel-art garden. He has a modular AI brain: every second a row of small modules reads and writes a shared state, and together they decide what he feels, wants, remembers and does. Visitors can watch him live in the browser, see his brain light up while he thinks, and leave him messages.
+Balto is a virtual black-and-tan dachshund who lives in a small 3D pixel garden. He has a modular AI brain: every second a row of small modules reads and writes a shared state, and together they decide what he feels, wants, remembers and does. Visitors can watch him live in the browser, see his brain light up while he thinks, and leave him messages.
 
 A portfolio project inspired by Pino from Virtual Kiwi.
 
@@ -66,7 +66,7 @@ browser ──http──▶ web (Next.js, :3000) ──reads──▶ SQLite (/d
 ```
 
 - **api**: Python 3.13, FastAPI, Pydantic. Runs the simulation loop, sends the brain state over a websocket four times a second, and fetches new articles every 30 minutes.
-- **web**: Next.js 16, React 19, Tailwind 4. Draws the garden on a canvas and reads the message board, events and dashboard directly from the shared SQLite file.
+- **web**: Next.js 16, React 19, Tailwind 4. Draws Balto on a canvas over a pre-rendered garden and reads the message board, events and dashboard directly from the shared SQLite file.
 - **LLM**: every model call goes through `api/core/llm.py`, which talks to Ollama or Claude depending on `LLM_PROVIDER`. Answers that need structure use a JSON schema.
 - **Embeddings** always use Ollama, because Claude has no embedding model.
 
@@ -81,6 +81,7 @@ balto-ai/
 │   ├── grant.py           owner command for Balto's wishes
 │   └── tests/
 ├── web/balto-ai/          Next.js frontend
+│   └── scripts/garden/    turns the map into the 3D pixel garden
 └── docker-compose.yml     ollama, api and web
 ```
 
@@ -170,6 +171,7 @@ Frontend, from `web/balto-ai/`:
 npm install
 npm run dev
 npm run lint
+npm run garden   # redraw the garden after changing api/world/garden.json
 ```
 
 When you run the frontend outside Docker, point `SQLITE_PATH` at the database of the api, for example `SQLITE_PATH=../../api/sim.db`.

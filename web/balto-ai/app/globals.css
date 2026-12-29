@@ -1,1 +1,68 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-pixel: var(--font-pixelify), var(--font-figtree), ui-sans-serif, sans-serif;
+  --color-ink: #1f2a44;
+  --color-soft: #4c5672;
+  --color-sun: #ffd23f;
+  --color-berry: #d6304a;
+  --color-berry-dark: #9c1d34;
+  --color-leaf: #3fae5a;
+  --color-leaf-dark: #23753b;
+  --color-sky: #e4f1f6;
+  --color-butter: #fff0c2;
+  --color-blossom: #ffe1ea;
+  --color-empty: #dbe3ec;
+}
+
+body {
+  color: var(--color-ink);
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid #ffb703;
+  outline-offset: 5px;
+}
+
+/* Pixelrand: 4px lijn zonder de hoekjes, met `--lift` als dikte aan de onderkant */
+@utility pixel-frame {
+  --lift: 0px;
+  box-shadow:
+    0 -4px 0 var(--color-ink),
+    0 4px 0 var(--color-ink),
+    -4px 0 0 var(--color-ink),
+    4px 0 0 var(--color-ink),
+    0 calc(4px + var(--lift)) 0 var(--color-ink);
+}
+
+@utility pixel-field {
+  width: 100%;
+  border: 3px solid var(--color-ink);
+  background: #fff;
+  padding: 0.5rem 0.75rem;
+  font-weight: 500;
+
+  &::placeholder {
+    color: #56617d;
+  }
+}
+
+/* Staartje onder de tekstballon, op `--tail` pixels van links */
+@utility pixel-tail {
+  position: absolute;
+  bottom: -12px;
+  left: var(--tail, 50%);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  background: #fff;
+  box-shadow:
+    -4px 0 0 var(--color-ink),
+    4px 0 0 var(--color-ink),
+    0 4px 0 var(--color-ink);
+}
