@@ -1,50 +1,83 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { drawIcon, iconSize, type IconName } from "@/components/PixelIcon";
 import { useSimulation, type SimState } from "@/components/SimulationProvider";
+import { GARDEN, NIGHT } from "@/lib/garden";
 
-const TILE = 16;
-const SCALE = 3;
-const DOG_W = 32;
-const DOG_H = 20;
-const DOG_HEADROOM = 4;
-const BALL = 8;
+const { tile: TILE, left: LEFT, top: TOP, width: WIDTH, height: HEIGHT, mapWidth: MAP_W, mapHeight: MAP_H } = GARDEN;
+
+// Sprite van Balto: 10 beeldjes per rij, met zijn poten op ORIGIN
+const DOG_W = 102;
+const DOG_H = 72;
+const ORIGIN_X = 51;
+const ORIGIN_Y = 61;
+const SHEET_COLUMNS = 10;
+const BALL = 16;
+const BALL_FRAMES = 4;
+const NOSE = 35;
+
 const MS_PER_TILE = 300;
 const ROLL_MS_PER_TILE = 150;
-const HAT_PAD = 8;
-const HAT_H = DOG_H + HAT_PAD;
-const TREE_TILE = { x: 21, y: 3 };
-const LIGHT_COLORS = ["#ff4d4d", "#ffd23f", "#4dd06a", "#4da6ff"];
-const LIGHT_SPACING = 12;
-const LIGHT_Y = 7;
-const HALO = 6 * SCALE;
 const FRAME_MS = 1000 / 30;
+const BUBBLE_MARGIN = 8;
 
-const ANIMATIONS: Record<string, { frames: number[]; fps: number }> = {
-  idle: { frames: [0, 1], fps: 2 },
-  walk: { frames: [2, 3, 4, 5], fps: 10 },
-  sleep: { frames: [6, 7], fps: 1 },
-  eat: { frames: [8, 9], fps: 4 },
-  read: { frames: [10, 11], fps: 2 },
-  play: { frames: [12, 13, 14, 13], fps: 6 },
+const LIGHT_COLORS = ["#ff4d4d", "#ffd23f", "#35c26a", "#3f97ff"];
+const LIGHT_SPACING = 14;
+const HALO = 12;
+
+type Animation = { frames: number; fps: number; head: number; cell?: { w: number; h: number; x: number; y: number } };
+
+const ANIMATIONS = {
+  sit: { frames: 69, fps: 12, head: 45 },
+  stand: { frames: 30, fps: 24, head: 40 },
+  walk: { frames: 15, fps: 24, head: 40 },
+  sleep: { frames: 55, fps: 12, head: 24 },
+  think: { frames: 69, fps: 12, head: 45 },
+  talk: { frames: 120, fps: 24, head: 45 },
+  listen: { frames: 60, fps: 12, head: 45 },
+  eat: { frames: 15, fps: 12, head: 32 },
+  read: { frames: 30, fps: 12, head: 40 },
+  jump: { frames: 16, fps: 14, head: 54, cell: { w: 110, h: 96, x: 55, y: 85 } },
+} satisfies Record<string, Animation>;
+type AnimationName = keyof typeof ANIMATIONS;
+const ANIMATION_NAMES = Object.keys(ANIMATIONS) as AnimationName[];
+const HAT_HEIGHT = 14;
+
+// Sprong per beeldje: door de poten, voorpoten op, afzetten met de achterpoten, landen op de voorpoten
+const JUMP_LIFT = [0, 0, 0, 0, 0, 1, 8, 13, 15, 13, 7, 0, 0, 0, 0, 0];
+const JUMP_UP = 3;
+const JUMP_DOWN = 14;
+
+// Balto kopt de bal bovenin zijn sprong. Daarna valt de bal en stuitert hij terug naar zijn neus.
+const HIT = 7.5 / JUMP_LIFT.length;
+const HIT_HEIGHT = 40;
+const FALL = 0.62;
+const BOUNCE = 1 - FALL;
+const GRAVITY = (2 * HIT_HEIGHT) / BOUNCE ** 2;
+
+function ballLift(jumps: number) {
+  if (jumps < HIT - BOUNCE) return 0;
+  const t = (jumps - HIT + 1) % 1;
+  if (t >= FALL) return HIT_HEIGHT - (GRAVITY * (1 - t) ** 2) / 2;
+  const speed = (GRAVITY * FALL) / 2 - HIT_HEIGHT / FALL;
+  return HIT_HEIGHT + speed * t - (GRAVITY * t ** 2) / 2;
+}
+
+const POSES: Record<string, AnimationName> = {
+  walk: "walk",
+  sleep: "sleep",
+  eat: "eat",
+  read: "read",
+  play: "jump",
 };
 
-const THOUGHTS: Record<string, string> = {
-  decision: "💭",
-  writer: "✏️",
-  knowledge: "💡",
-  people: "👋",
-  wants: "🎯",
-};
-
-const POSE_ICONS: Record<string, string> = { sleep: "💤" };
-
-type TiledLayer = { name: string; type: string; visible: boolean; data?: number[] };
-type TiledMap = {
-  width: number;
-  height: number;
-  layers: TiledLayer[];
-  tilesets: { firstgid: number; columns: number }[];
+const THOUGHTS: Record<string, IconName> = {
+  decision: "thinking",
+  writer: "writing",
+  knowledge: "idea",
+  people: "person",
+  wants: "target",
 };
 
 type Point = { x: number; y: number };
@@ -65,12 +98,10 @@ function along(points: Point[], distance: number) {
 }
 
 type Scene = {
-  map: TiledMap;
-  background: HTMLCanvasElement;
-  dog: HTMLImageElement;
+  background: HTMLImageElement;
+  objects: HTMLImageElement;
   ball: HTMLImageElement;
-  hat?: HTMLImageElement;
-  tree?: HTMLImageElement;
+  dog: Record<AnimationName, HTMLImageElement>;
 };
 
 function loadImage(src: string) {
@@ -82,92 +113,20 @@ function loadImage(src: string) {
   });
 }
 
-function drawLayers(map: TiledMap, tiles: HTMLImageElement, include: (layer: TiledLayer) => boolean) {
-  const canvas = document.createElement("canvas");
-  canvas.width = map.width * TILE;
-  canvas.height = map.height * TILE;
-  const ctx = canvas.getContext("2d")!;
-  const { firstgid, columns } = map.tilesets[0];
-
-  for (const layer of map.layers) {
-    if (layer.type !== "tilelayer" || !layer.visible || !layer.data || !include(layer)) continue;
-    layer.data.forEach((gid, i) => {
-      if (!gid) return;
-      const index = gid - firstgid;
-      ctx.drawImage(
-        tiles,
-        (index % columns) * TILE,
-        Math.floor(index / columns) * TILE,
-        TILE,
-        TILE,
-        (i % map.width) * TILE,
-        Math.floor(i / map.width) * TILE,
-        TILE,
-        TILE,
-      );
-    });
-  }
-  return canvas;
+async function loadScene(christmas: boolean): Promise<Scene> {
+  const garden = `/world/garden${christmas ? "_christmas" : ""}`;
+  const [background, objects, ball, ...sheets] = await Promise.all([
+    loadImage(`${garden}.png`),
+    loadImage(`${garden}_top.png`),
+    loadImage("/world/ball.png"),
+    ...ANIMATION_NAMES.map((name) => loadImage(`/world/balto/${name}${christmas ? "_hat" : ""}.png`)),
+  ]);
+  const dog = Object.fromEntries(ANIMATION_NAMES.map((name, i) => [name, sheets[i]])) as Scene["dog"];
+  return { background, objects, ball, dog };
 }
 
-function snowCover(canvas: HTMLCanvasElement, map: TiledMap, tiles: HTMLImageElement) {
-  const { width: w, height: h } = canvas;
-  const decor = drawLayers(map, tiles, (layer) => layer.name === "decor").getContext("2d")!.getImageData(0, 0, w, h).data;
-  const ctx = canvas.getContext("2d")!;
-  const image = ctx.getImageData(0, 0, w, h);
-  const out = image.data;
-  const solid = (x: number, y: number) => y >= 0 && y < h && decor[(y * w + x) * 4 + 3] > 0;
-  const paint = (x: number, y: number, [r, g, b]: number[]) => {
-    const i = (y * w + x) * 4;
-    out[i] = r;
-    out[i + 1] = g;
-    out[i + 2] = b;
-  };
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (solid(x, y)) continue;
-      const i = (y * w + x) * 4;
-      for (let c = 0; c < 3; c++) out[i + c] = Math.round(out[i + c] * 0.8 + 255 * 0.2);
-    }
-  }
-
-  let seed = 7;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let n = 0; n < (w * h) / 30; n++) {
-    const x = Math.floor(random() * w);
-    const y = Math.floor(random() * h);
-    if (solid(x, y)) continue;
-    paint(x, y, [240, 246, 252]);
-    if (random() < 0.3 && x + 1 < w && !solid(x + 1, y)) paint(x + 1, y, [226, 236, 246]);
-  }
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      if (!solid(x, y) || solid(x, y - 1)) continue;
-      paint(x, y, [244, 249, 255]);
-      if (solid(x, y + 1)) paint(x, y + 1, [214, 228, 240]);
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-}
-
-function drawBackground(map: TiledMap, tiles: HTMLImageElement, snowy: boolean) {
-  const canvas = drawLayers(map, tiles, () => true);
-  if (snowy) snowCover(canvas, map, tiles);
-  return canvas;
-}
-
-type Lights = { wire: Path2D; halos: HTMLCanvasElement[] };
-
-function prepareLights(map: TiledMap): Lights {
-  const wire = new Path2D();
-  for (let x = TILE; x <= (map.width - 1) * TILE; x += 2) {
-    const sag = Math.sin(((x - TILE) / (LIGHT_SPACING * 2)) * Math.PI) ** 2 * 3;
-    if (x === TILE) wire.moveTo(x * SCALE, (LIGHT_Y + sag - 2) * SCALE);
-    else wire.lineTo(x * SCALE, (LIGHT_Y + sag - 2) * SCALE);
-  }
-  const halos = LIGHT_COLORS.map((color) => {
+function makeHalos() {
+  return LIGHT_COLORS.map((color) => {
     const halo = document.createElement("canvas");
     halo.width = halo.height = HALO * 2;
     const ctx = halo.getContext("2d")!;
@@ -178,24 +137,24 @@ function prepareLights(map: TiledMap): Lights {
     ctx.fillRect(0, 0, HALO * 2, HALO * 2);
     return halo;
   });
-  return { wire, halos };
 }
 
-function drawLights(ctx: CanvasRenderingContext2D, map: TiledMap, lights: Lights, now: number, glow: number) {
-  const y = LIGHT_Y * SCALE;
-  ctx.strokeStyle = "#1d2b1d";
-  ctx.lineWidth = SCALE;
-  ctx.stroke(lights.wire);
+function drawLights(ctx: CanvasRenderingContext2D, halos: HTMLCanvasElement[], now: number, glow: number) {
+  const start = LEFT + TILE;
+  const end = LEFT + MAP_W - TILE;
+  const sag = (x: number) => Math.round(TOP + 8 + Math.sin(((x - start) / (LIGHT_SPACING * 2)) * Math.PI) ** 2 * 5);
 
-  ctx.globalAlpha = glow;
-  for (let i = 0, x = TILE + LIGHT_SPACING; x < (map.width - 1) * TILE; i++, x += LIGHT_SPACING * 2) {
-    if (Math.floor(now / 700 + i) % 3 !== 0) ctx.drawImage(lights.halos[i % LIGHT_COLORS.length], x * SCALE - HALO, y + 2 * SCALE - HALO);
-  }
-  ctx.globalAlpha = 1;
-  for (let i = 0, x = TILE + LIGHT_SPACING; x < (map.width - 1) * TILE; i++, x += LIGHT_SPACING * 2) {
+  ctx.fillStyle = "#26402f";
+  for (let x = start; x < end; x++) ctx.fillRect(x, sag(x), 1, 1);
+  for (let i = 0, x = start + LIGHT_SPACING / 2; x < end; i++, x += LIGHT_SPACING) {
     const on = Math.floor(now / 700 + i) % 3 !== 0;
-    ctx.fillStyle = on ? LIGHT_COLORS[i % LIGHT_COLORS.length] : "#3a3a3a";
-    ctx.fillRect(x * SCALE - SCALE, y + SCALE, 2 * SCALE, 3 * SCALE);
+    if (on) {
+      ctx.globalAlpha = glow;
+      ctx.drawImage(halos[i % halos.length], x - HALO, sag(x) + 2 - HALO);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = on ? LIGHT_COLORS[i % LIGHT_COLORS.length] : "#46505f";
+    ctx.fillRect(x - 1, sag(x) + 1, 3, 4);
   }
 }
 
@@ -205,63 +164,24 @@ function daylight(state: SimState | null) {
   return 0.5 - 0.5 * Math.cos(2 * Math.PI * fraction);
 }
 
+export function darkness(state: SimState | null) {
+  return 0.45 * (1 - daylight(state)) ** 2;
+}
+
 export function clock(state: SimState | null) {
   if (!state?.ticks_in_day) return "";
   const minutes = Math.floor((state.tick / state.ticks_in_day) * 24 * 60);
   return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-function bubble(ctx: CanvasRenderingContext2D, text: string, centerX: number, bottomY: number, maxWidth: number) {
-  ctx.font = "bold 15px ui-sans-serif, system-ui, sans-serif";
-  const words = text.split(" ");
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const next = line ? `${line} ${word}` : word;
-    if (ctx.measureText(next).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = next;
-    }
-  }
-  if (line) lines.push(line);
-  if (lines.length > 4) {
-    lines.length = 4;
-    lines[3] = `${lines[3].slice(0, -1)}…`;
-  }
-
-  const padding = 8;
-  const lineHeight = 19;
-  const width = Math.max(...lines.map((l) => ctx.measureText(l).width)) + padding * 2;
-  const height = lines.length * lineHeight + padding * 2 - 4;
-  const x = Math.min(Math.max(centerX - width / 2, 4), ctx.canvas.width - width - 4);
-  const y = Math.max(bottomY - height - 10, 4);
-
-  ctx.fillStyle = "#fff";
-  ctx.strokeStyle = "#000";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, height, 6);
-  ctx.moveTo(centerX - 7, y + height);
-  ctx.lineTo(centerX, y + height + 9);
-  ctx.lineTo(centerX + 7, y + height);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(centerX - 6, y + height - 3, 12, 5);
-
-  ctx.fillStyle = "#000";
-  ctx.textBaseline = "top";
-  lines.forEach((l, i) => ctx.fillText(l, x + padding, y + padding + i * lineHeight));
-}
-
 export default function WorldCanvas({ className = "", christmas = false }: { className?: string; christmas?: boolean }) {
   const { state } = useSimulation();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<SimState | null>(null);
   const [scene, setScene] = useState<Scene | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const speech = state?.brain?.world?.speech;
 
   useEffect(() => {
     stateRef.current = state;
@@ -269,19 +189,9 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      fetch("/api/world", { cache: "no-store" }).then((r) => {
-        if (!r.ok) throw new Error("Could not load the map");
-        return r.json() as Promise<TiledMap>;
-      }),
-      loadImage("/api/world/tiles"),
-      loadImage("/world/balto.png"),
-      loadImage("/world/ball.png"),
-      christmas ? loadImage("/world/balto_hat.png") : undefined,
-      christmas ? loadImage("/world/xmas_tree.png") : undefined,
-    ])
-      .then(([map, tiles, dog, ball, hat, tree]) => {
-        if (!cancelled) setScene({ map, background: drawBackground(map, tiles, christmas), dog, ball, hat, tree });
+    loadScene(christmas)
+      .then((loaded) => {
+        if (!cancelled) setScene(loaded);
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message);
@@ -295,29 +205,39 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
     const canvas = canvasRef.current;
     if (!scene || !canvas) return;
     const ctx = canvas.getContext("2d")!;
-    const { map, background, dog, ball, hat, tree } = scene;
-    const drawTree = () => {
-      if (!tree) return;
-      const left = (TREE_TILE.x * TILE + TILE / 2 - tree.width / 2) * SCALE;
-      const top = ((TREE_TILE.y + 1) * TILE - tree.height) * SCALE;
-      ctx.drawImage(tree, left, top, tree.width * SCALE, tree.height * SCALE);
-    };
-    canvas.width = map.width * TILE * SCALE;
-    canvas.height = map.height * TILE * SCALE;
-    const scaled = document.createElement("canvas");
-    scaled.width = canvas.width;
-    scaled.height = canvas.height;
-    const scaledCtx = scaled.getContext("2d")!;
-    scaledCtx.imageSmoothingEnabled = false;
-    scaledCtx.drawImage(background, 0, 0, canvas.width, canvas.height);
-    const lights = christmas ? prepareLights(map) : null;
+    ctx.imageSmoothingEnabled = false;
+    const objects = GARDEN.objects[christmas ? "christmas" : "summer"];
+    const halos = christmas ? makeHalos() : null;
 
     const walk = { points: [] as Point[], start: 0, toX: -1, toY: -1 };
-    const roll = { fromX: -1, fromY: -1, toX: -1, toY: -1, start: 0, duration: 1 };
+    const roll = { fromX: -1, fromY: -1, toX: -1, toY: -1, start: 0, duration: 1, lift: 0 };
+    let jumpStart: number | null = null;
 
-    const drawBall = (x: number, y: number, frame: number) => {
-      ctx.drawImage(ball, frame * BALL, 0, BALL, BALL, x * SCALE, y * SCALE, BALL * SCALE, BALL * SCALE);
+    // Voorwerpen die dichterbij staan dan `row` komen voor Balto en de bal
+    const drawInFrontOf = (row: number, x: number, y: number, w: number, h: number) => {
+      for (const o of objects) {
+        if (o.z <= row || o.x >= x + w || o.x + o.w <= x || o.y >= y + h || o.y + o.h <= y) continue;
+        ctx.drawImage(scene.objects, o.x, o.y, o.w, o.h, o.x, o.y, o.w, o.h);
+      }
     };
+
+    const shadow = (x: number, y: number, half: number) => {
+      ctx.fillStyle = christmas ? "rgba(52, 84, 150, 0.34)" : "rgba(16, 62, 44, 0.4)";
+      ctx.fillRect(x - half, y - 1, half * 2, 3);
+      ctx.fillRect(x - half + 3, y - 2, half * 2 - 6, 5);
+    };
+
+    // De bal rolt over de grond op (x, ground) en is `lift` pixels van de grond
+    const drawBall = (x: number, ground: number, lift: number, frame: number) => {
+      const px = Math.round(x);
+      const py = Math.round(ground);
+      shadow(px, py - 1, 7);
+      const left = px - BALL / 2;
+      const top = py - BALL - Math.round(lift);
+      ctx.drawImage(scene.ball, (frame % BALL_FRAMES) * BALL, 0, BALL, BALL, left, top, BALL, BALL);
+      drawInFrontOf((py - TOP) / TILE + 0.2, left, top, BALL, BALL);
+    };
+
     let frameId = 0;
     let lastFrame = 0;
 
@@ -343,109 +263,160 @@ export default function WorldCanvas({ className = "", christmas = false }: { cla
         walk.start = now;
       }
 
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(scaled, 0, 0);
-      const dogBehindTree = !!world && world.y < TREE_TILE.y;
-      if (!dogBehindTree) drawTree();
+      ctx.clearRect(0, 0, WIDTH, HEIGHT);
+      ctx.drawImage(scene.background, 0, 0);
 
       if (world) {
         const spot = along(walk.points, (now - walk.start) / MS_PER_TILE);
-        const { x, y } = spot;
         const moving = !spot.done;
         const facing = moving && spot.dx ? (spot.dx > 0 ? "right" : "left") : world.facing;
         const readingNow = brain?.active === "reader" && brain.decision?.action === "read_article";
         const pose = moving ? "walk" : readingNow ? "read" : world.pose;
-        const animation = ANIMATIONS[pose] ?? ANIMATIONS.idle;
-        const frame = animation.frames[Math.floor((now / 1000) * animation.fps) % animation.frames.length];
+        const thought = brain?.active ? THOUGHTS[brain.active] : undefined;
 
-        let frontBall: { x: number; y: number; frame: number } | null = null;
+        let name = POSES[pose];
+        if (!name) {
+          if (world.celebrating) name = "jump";
+          else if (world.speech) name = "talk";
+          else if (thought) name = "think";
+          else name = brain?.conversation_with ? "listen" : "sit";
+        }
+
+        // Een sprong begint altijd vooraan, en hij maakt hem af tot hij weer op vier poten staat
+        const jumpFrame = jumpStart === null ? 0 : Math.floor(((now - jumpStart) / 1000) * ANIMATIONS.jump.fps) % ANIMATIONS.jump.frames;
+        if (jumpFrame >= JUMP_UP && jumpFrame <= JUMP_DOWN) name = "jump";
+        if (name !== "jump") jumpStart = null;
+        else jumpStart ??= now;
+
+        const { frames, fps, head, cell = { w: DOG_W, h: DOG_H, x: ORIGIN_X, y: ORIGIN_Y } }: Animation = ANIMATIONS[name];
+        const elapsed = ((now - (jumpStart ?? 0)) / 1000) * fps;
+        const frame = Math.floor(elapsed) % frames;
+        const lift = name === "jump" ? JUMP_LIFT[frame] : 0;
+
+        const dogX = Math.round(LEFT + (spot.x + 0.5) * TILE);
+        const dogY = Math.round(TOP + (spot.y + 1) * TILE - 1);
+
+        let frontBall: (() => void) | null = null;
         if (world.ball) {
-          const restX = world.ball.x * TILE + (TILE - BALL) / 2;
-          const restY = world.ball.y * TILE + TILE - BALL;
-          let ballX: number;
-          let ballY: number;
-          let ballFrame = 0;
-          let ballInFront: boolean;
+          const restX = LEFT + (world.ball.x + 0.5) * TILE;
+          const restY = TOP + (world.ball.y + 1) * TILE - 6;
+          let draw: () => void;
+          let inFront: boolean;
 
           if (world.pose === "play" && moving && roll.toX >= 0) {
-            ballX = roll.toX;
-            ballY = roll.toY;
-            ballInFront = false;
+            const { toX, toY } = roll;
+            draw = () => drawBall(toX, toY, 0, 0);
+            inFront = false;
           } else if (pose === "play") {
-            const front = x * TILE + TILE / 2 + (facing === "right" ? 13 : -13 - BALL);
-            ballX = front;
-            ballY = y * TILE + TILE - BALL - Math.abs(Math.sin(now / 160)) * 12;
-            ballFrame = Math.floor(now / 120) % 2;
-            Object.assign(roll, { fromX: ballX, fromY: y * TILE + TILE - BALL, toX: restX, toY: restY, start: now });
-            roll.duration = Math.max(300, (Math.hypot(restX - ballX, restY - roll.fromY) / TILE) * ROLL_MS_PER_TILE);
-            ballInFront = true;
+            const x = dogX + (facing === "right" ? NOSE : -NOSE);
+            const height = ballLift(elapsed / frames);
+            draw = () => drawBall(x, dogY, height, height ? Math.floor(now / 120) : 0);
+            Object.assign(roll, { fromX: x, fromY: dogY, toX: restX, toY: restY, start: now, lift: height });
+            roll.duration = Math.max(300, (Math.hypot(restX - x, restY - dogY) / TILE) * ROLL_MS_PER_TILE);
+            inFront = true;
           } else {
             if (roll.toX < 0) Object.assign(roll, { fromX: restX, fromY: restY, toX: restX, toY: restY, start: now });
-            if (restX !== roll.toX || restY !== roll.toY) {
-              Object.assign(roll, { fromX: roll.toX, fromY: roll.toY, toX: restX, toY: restY, start: now });
-              roll.duration = Math.max(300, (Math.hypot(restX - roll.fromX, restY - roll.fromY) / TILE) * ROLL_MS_PER_TILE);
+            const rolled = Math.min(1, (now - roll.start) / roll.duration);
+            const eased = 1 - (1 - rolled) ** 2;
+            const x = roll.fromX + (roll.toX - roll.fromX) * eased;
+            const y = roll.fromY + (roll.toY - roll.fromY) * eased;
+            const height = Math.max(0, roll.lift - ((now - roll.start) / 50) ** 2);
+            const kicked = restX !== roll.toX || restY !== roll.toY;
+            if (kicked) {
+              Object.assign(roll, { fromX: x, fromY: y, toX: restX, toY: restY, start: now, lift: height });
+              roll.duration = Math.max(300, (Math.hypot(restX - x, restY - y) / TILE) * ROLL_MS_PER_TILE);
             }
-            const t = Math.min(1, (now - roll.start) / roll.duration);
-            const eased = 1 - (1 - t) ** 2;
-            ballX = roll.fromX + (roll.toX - roll.fromX) * eased;
-            ballY = roll.fromY + (roll.toY - roll.fromY) * eased;
-            ballFrame = t < 1 ? Math.floor(now / 90) % 2 : 0;
-            ballInFront = world.ball.y > y;
+            draw = () => drawBall(x, y, height, kicked || rolled < 1 ? Math.floor(now / 70) : 0);
+            inFront = y > dogY;
           }
 
-          if (ballInFront) frontBall = { x: ballX, y: ballY, frame: ballFrame };
-          else drawBall(ballX, ballY, ballFrame);
+          if (inFront) frontBall = draw;
+          else draw();
         }
 
-        const screenX = (x * TILE + TILE / 2 - DOG_W / 2) * SCALE;
-        const screenY = (y * TILE - DOG_HEADROOM) * SCALE;
+        shadow(dogX, dogY, 24 - Math.round(lift / 3));
         ctx.save();
-        if (facing === "left") {
-          ctx.translate(screenX + DOG_W * SCALE, screenY);
-          ctx.scale(-1, 1);
-        } else {
-          ctx.translate(screenX, screenY);
-        }
-        ctx.drawImage(dog, frame * DOG_W, 0, DOG_W, DOG_H, 0, 0, DOG_W * SCALE, DOG_H * SCALE);
-        if (hat) ctx.drawImage(hat, frame * DOG_W, 0, DOG_W, HAT_H, 0, -HAT_PAD * SCALE, DOG_W * SCALE, HAT_H * SCALE);
+        ctx.translate(dogX, dogY - lift);
+        if (facing === "left") ctx.scale(-1, 1);
+        ctx.drawImage(
+          scene.dog[name],
+          (frame % SHEET_COLUMNS) * cell.w,
+          Math.floor(frame / SHEET_COLUMNS) * cell.h,
+          cell.w,
+          cell.h,
+          -cell.x,
+          -cell.y,
+          cell.w,
+          cell.h,
+        );
         ctx.restore();
-        if (dogBehindTree) drawTree();
-        if (frontBall) drawBall(frontBall.x, frontBall.y, frontBall.frame);
+        drawInFrontOf(spot.y + 1.05, dogX - cell.x, dogY - lift - cell.y, cell.w, cell.h);
+        frontBall?.();
 
-        const centerX = screenX + (DOG_W * SCALE) / 2;
-        const headTop = screenY - (hat ? 6 * SCALE : 0);
-        const icon = world.celebrating
-          ? "✨"
-          : (brain?.active && THOUGHTS[brain.active]) || POSE_ICONS[pose] || (brain?.want ? "🎯" : undefined);
-        if (world.speech) {
-          bubble(ctx, world.speech, centerX, headTop, 260);
-        } else if (icon) {
-          ctx.font = "26px ui-sans-serif, system-ui, sans-serif";
-          ctx.textBaseline = "bottom";
-          ctx.fillText(icon, centerX + 10, headTop + 4 + Math.sin(now / 300) * 3);
+        const headX = dogX + (facing === "right" ? 12 : -12);
+        const headTop = dogY - head - (christmas ? HAT_HEIGHT : 0);
+        const bubble = bubbleRef.current;
+        if (bubble) {
+          const scale = canvas.clientWidth / WIDTH;
+          const mapWidth = MAP_W * scale;
+          const x = (headX - LEFT) * scale;
+          const width = bubble.offsetWidth;
+          const left = Math.max(BUBBLE_MARGIN, Math.min(mapWidth - width - BUBBLE_MARGIN, x - width / 2));
+          const top = Math.max(BUBBLE_MARGIN, (headTop - TOP) * scale - bubble.offsetHeight - 14);
+          bubble.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+          bubble.style.setProperty("--tail", `${Math.round(Math.max(12, Math.min(width - 12, x - left)))}px`);
+          bubble.style.visibility = "visible";
+        } else {
+          const icon = world.celebrating ? "star" : (thought ?? (pose === "sleep" ? "sleep" : brain?.want ? "target" : undefined));
+          if (icon) {
+            const size = iconSize(icon);
+            drawIcon(ctx, icon, Math.round(headX - size.width / 2), Math.round(headTop - size.height - 5 + Math.sin(now / 300) * 1.5));
+          }
         }
       }
 
-      const dark = 0.45 * (1 - daylight(sim)) ** 2;
+      const dark = darkness(sim);
       if (dark > 0.01) {
-        ctx.fillStyle = `rgba(16, 24, 72, ${dark})`;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.globalCompositeOperation = "source-atop";
+        ctx.globalAlpha = dark;
+        ctx.fillStyle = NIGHT;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
       }
-      if (lights) drawLights(ctx, map, lights, now, Math.min(1, 0.35 + dark * 2.5));
+      if (halos) drawLights(ctx, halos, now, Math.min(1, 0.35 + dark * 2.5));
     };
 
     frameId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(frameId);
   }, [scene, christmas]);
 
-  if (error) return <p className="p-4 text-sm text-red-600">{error}</p>;
+  if (error) return <p className="p-4 text-sm font-semibold text-red-700">{error}</p>;
 
+  // Het kader is precies de kaart; het gras eromheen steekt eruit
   return (
-    <canvas
-      ref={canvasRef}
-      className={className}
-      style={{ imageRendering: "pixelated", aspectRatio: scene ? `${scene.map.width} / ${scene.map.height}` : "3 / 2" }}
-      aria-label="Balto's garden"
-    />
+    <div className={`relative ${className}`} style={{ aspectRatio: `${MAP_W} / ${MAP_H}` }}>
+      <canvas
+        ref={canvasRef}
+        width={WIDTH}
+        height={HEIGHT}
+        role="img"
+        aria-label="Balto's garden"
+        className="absolute max-w-none"
+        style={{
+          imageRendering: "pixelated",
+          left: `${(-LEFT / MAP_W) * 100}%`,
+          top: `${(-TOP / MAP_H) * 100}%`,
+          width: `${(WIDTH / MAP_W) * 100}%`,
+          height: `${(HEIGHT / MAP_H) * 100}%`,
+        }}
+      />
+      {speech && (
+        <div ref={bubbleRef} className="pixel-frame invisible absolute left-0 top-0 w-max max-w-66 bg-white px-3.5 pb-2.5 pt-2">
+          <p className="line-clamp-5 font-semibold leading-snug">{speech}</p>
+          <span className="pixel-tail" aria-hidden="true" />
+        </div>
+      )}
+    </div>
   );
 }

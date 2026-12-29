@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "garden": "node scripts/garden/render.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 export type BrainSnapshot = {
   active: string | null;
@@ -47,10 +47,22 @@ type Simulation = {
   connected: boolean;
 };
 
-export const SimulationContext = createContext<Simulation>({ state: null, connected: false });
+const OFFLINE: Simulation = { state: null, connected: false };
 
+export const SimulationContext = createContext<Simulation>(OFFLINE);
+
+const subscribe = () => () => {};
+
+// Panelen in een Suspense-grens worden later gehydrateerd dan de eerste live data binnenkomt.
+// Tot dan moeten ze hetzelfde tonen als de server.
 export function useSimulation() {
-  return useContext(SimulationContext);
+  const simulation = useContext(SimulationContext);
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
+  return hydrated ? simulation : OFFLINE;
 }
 
 function getWsUrl() {

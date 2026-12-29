@@ -34,13 +34,11 @@ export default function Snow() {
     const draw = (now: number) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
-      ctx.beginPath();
       for (const f of flakes) {
         const x = f.x + Math.sin(now / 1500 + f.phase) * 12 * f.r;
-        ctx.moveTo(x + f.r, f.y);
-        ctx.arc(x, f.y, f.r, 0, Math.PI * 2);
+        const size = Math.max(1, Math.round(f.r * 2));
+        ctx.fillRect(Math.round(x), Math.round(f.y), size, size);
       }
-      ctx.fill();
     };
 
     let last = performance.now();
@@ -70,5 +68,5 @@ export default function Snow() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className="pointer-events-none absolute inset-0 h-full w-full [image-rendering:pixelated]" aria-hidden="true" />;
 }

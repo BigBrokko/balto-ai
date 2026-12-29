@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 export default function Log() {
   return (
     <SimulationProvider>
-      <main className="grid min-h-screen grid-cols-1 gap-4 p-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
+      <main className="grid min-h-screen grid-cols-1 gap-7 bg-[#b9e2ec] p-5 pb-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="flex min-w-0 flex-col gap-7">
           <WorldPanel />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-7 lg:grid-cols-2">
             <BrainPanel />
             <div className="flex h-[40rem] min-h-0">
               <Suspense fallback={<PanelSkeleton title="Events" />}>
@@ -25,7 +25,7 @@ export default function Log() {
             </div>
           </div>
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-7">
           <StatsPanel />
           <div className="flex min-h-[32rem] flex-1">
             <Suspense fallback={<PanelSkeleton title="Chat" />}>

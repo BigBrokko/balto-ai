@@ -1,8 +1,10 @@
 import type { Want } from "@/components/SimulationProvider";
 
+const MAX_BLOCKS = 6;
+
 export default function WantsList({ wants }: { wants?: Want[] }) {
   if (!wants?.length) {
-    return <p className="text-sm text-gray-500">No wants yet. Balto makes plans when he wakes up.</p>;
+    return <p className="text-sm text-soft">No wants yet. Balto makes plans when he wakes up.</p>;
   }
 
   return (
@@ -10,20 +12,19 @@ export default function WantsList({ wants }: { wants?: Want[] }) {
       {wants.map((want) => {
         const done = want.status === "done";
         return (
-          <li key={want.description} className="text-sm">
-            <div className="mb-1 flex items-center gap-2">
-              <span>{done ? "✅" : "🎯"}</span>
-              <span className={`flex-1 ${done ? "text-gray-500 line-through" : ""}`}>{want.description}</span>
-              <span className="text-xs text-gray-500">
+          <li key={want.description} className="flex items-center gap-3">
+            <span className={`flex-1 ${done ? "text-soft line-through" : ""}`}>{want.description}</span>
+            {want.target <= MAX_BLOCKS ? (
+              <span role="img" aria-label={`${want.progress} of ${want.target} done`} className="flex gap-1">
+                {Array.from({ length: want.target }, (_, i) => (
+                  <span key={i} className={`h-4 w-4 border-3 border-ink ${i < want.progress ? "bg-leaf" : "bg-white"}`} />
+                ))}
+              </span>
+            ) : (
+              <span className="text-sm font-semibold text-soft">
                 {want.progress}/{want.target}
               </span>
-            </div>
-            <div className="h-2 overflow-hidden rounded border-2 border-black">
-              <div
-                className={`h-full transition-[width] duration-300 ${done ? "bg-amber-400" : "bg-sky-500"}`}
-                style={{ width: `${Math.min(100, (want.progress / want.target) * 100)}%` }}
-              />
-            </div>
+            )}
           </li>
         );
       })}

@@ -1,42 +1,50 @@
 "use client";
 
+import Panel, { Connection } from "@/components/Panel";
 import { useSimulation } from "@/components/SimulationProvider";
 
-type BrainNode = {
-  id: string;
-  label: string;
-  x: number;
-  y: number;
-  ai?: boolean;
-  planned?: boolean;
-};
+type BrainNode = { id: string; label: string; x: number; y: number; ai?: boolean };
 
 const NODES: BrainNode[] = [
   { id: "decision", label: "Decision", x: 115, y: 80, ai: true },
-  { id: "attention", label: "Attention", x: 200, y: 64 },
-  { id: "autopilot", label: "Autopilot", x: 285, y: 80, ai: false },
-  { id: "writer", label: "Writer", x: 68, y: 138, ai: true },
-  { id: "feelings", label: "Feelings", x: 200, y: 150 },
-  { id: "interests", label: "Interests", x: 320, y: 132, ai: false },
-  { id: "reader", label: "Reader", x: 262, y: 192, ai: true },
-  { id: "knowledge", label: "Knowledge", x: 82, y: 210, ai: true },
-  { id: "wants", label: "Wants", x: 330, y: 205, ai: true },
+  { id: "attention", label: "Attention", x: 200, y: 60 },
+  { id: "autopilot", label: "Autopilot", x: 289, y: 82 },
+  { id: "writer", label: "Writer", x: 74, y: 138, ai: true },
+  { id: "feelings", label: "Feelings", x: 200, y: 146 },
+  { id: "interests", label: "Interests", x: 318, y: 132 },
+  { id: "reader", label: "Reader", x: 262, y: 184, ai: true },
+  { id: "knowledge", label: "Knowledge", x: 92, y: 206, ai: true },
+  { id: "wants", label: "Wants", x: 326, y: 200, ai: true },
   { id: "memory", label: "Memory", x: 132, y: 258 },
-  { id: "actions", label: "Actions", x: 200, y: 232 },
+  { id: "actions", label: "Actions", x: 200, y: 224 },
   { id: "people", label: "People", x: 278, y: 258, ai: true },
-  { id: "town", label: "The Town", x: 200, y: 340 },
+  { id: "town", label: "The town", x: 200, y: 346 },
 ];
 
-const RADIUS = 26;
+const NODE_H = 26;
 const BY_ID = new Map(NODES.map((node) => [node.id, node]));
 
 const COLORS = {
-  active: "#f59e0b",
-  lit: "#ef4444",
+  ink: "#1f2a44",
+  active: "#ffc21a",
+  lit: "#d6304a",
   idle: "#ffffff",
-  path: "#facc15",
-  planned: "#9ca3af",
+  ai: "#3d7be0",
 };
+
+// Ovaal met trapjes als omtrek
+const SHELL = (() => {
+  const step = 8;
+  const [cx, cy, rx, ry] = [200, 165, 178, 142];
+  const right: string[] = [];
+  const left: string[] = [];
+  for (let y = cy - ry + 2; y < cy + ry - 2; y += step) {
+    const half = Math.round((rx * Math.sqrt(Math.max(0, 1 - ((y + step / 2 - cy) / ry) ** 2))) / step) * step;
+    right.push(`${cx + half},${y} ${cx + half},${y + step}`);
+    left.unshift(`${cx - half},${y + step} ${cx - half},${y}`);
+  }
+  return [...right, ...left].join(" ");
+})();
 
 function routeOf(trace: string[]) {
   return trace.filter((id, i) => BY_ID.has(id) && id !== trace[i - 1]);
@@ -57,117 +65,93 @@ export default function BrainPanel() {
   const shownArticle = brain?.article ?? brain?.last_article;
 
   return (
-    <section className="flex flex-col rounded-lg border-2 border-black p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="font-bold">Brain</h2>
-        <span className={`text-xs ${connected ? "text-green-600" : "text-red-600"}`}>
-          {connected ? (active ? `● ${BY_ID.get(active)?.label ?? active} is thinking…` : "● waiting for the next tick") : "● offline"}
-        </span>
-      </div>
-
-      <svg viewBox="0 0 400 375" className="mx-auto h-auto w-full max-w-md" role="img" aria-label="Balto's brain">
-        <ellipse cx={200} cy={165} rx={175} ry={140} fill="#f9fafb" stroke="#000" strokeWidth={3} />
-        <line x1={200} y1={305} x2={200} y2={340 - RADIUS} stroke="#000" strokeWidth={3} />
-
-        {reachedTown && (
-          <polyline points={pointsOf(["actions", "town"])} fill="none" stroke={COLORS.path} strokeWidth={5} strokeLinecap="round" />
-        )}
+    <Panel
+      title="Brain"
+      status={
+        <Connection connected={connected}>
+          {active ? `${BY_ID.get(active)?.label ?? active} is thinking…` : "Waiting for the next tick"}
+        </Connection>
+      }
+    >
+      <svg viewBox="0 20 400 344" className="mx-auto h-auto w-full max-w-md" role="img" aria-label="Balto's brain" shapeRendering="crispEdges">
+        <polygon points={SHELL} fill="#eaf4f8" stroke={COLORS.ink} strokeWidth={4} />
+        <line x1={200} y1={307} x2={200} y2={346 - NODE_H / 2} stroke={COLORS.ink} strokeWidth={4} />
 
         {route.length > 1 && (
-          <polyline
-            points={pointsOf(route)}
-            fill="none"
-            stroke={COLORS.path}
-            strokeWidth={5}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity={0.9}
-          />
+          <polyline points={pointsOf(route)} fill="none" stroke={COLORS.active} strokeWidth={6} shapeRendering="auto" />
         )}
+        {reachedTown && <polyline points={pointsOf(["actions", "town"])} fill="none" stroke={COLORS.active} strokeWidth={6} />}
 
-        {NODES.map((node) => {
-          const isActive = node.id === active;
-          const isLit = lit.has(node.id);
-          const fill = node.planned ? COLORS.idle : isActive ? COLORS.active : isLit ? COLORS.lit : COLORS.idle;
-          const textColor = node.planned ? COLORS.planned : isActive || isLit ? "#fff" : "#000";
-          const badge = node.planned ? "later" : node.ai === true ? "AI" : node.ai === false ? "no AI" : null;
-
-          return (
-            <g key={node.id}>
-              {isActive && (
-                <circle cx={node.x} cy={node.y} r={RADIUS} fill="none" stroke={COLORS.active} strokeWidth={3}>
-                  <animate attributeName="r" values={`${RADIUS};${RADIUS + 9};${RADIUS}`} dur="1s" repeatCount="indefinite" />
-                  <animate attributeName="opacity" values="1;0;1" dur="1s" repeatCount="indefinite" />
-                </circle>
-              )}
-              <circle
-                cx={node.x}
-                cy={node.y}
-                r={RADIUS}
-                fill={fill}
-                stroke={node.planned ? COLORS.planned : "#000"}
-                strokeWidth={2.5}
-                strokeDasharray={node.planned ? "4 3" : undefined}
-              />
-              <text
-                x={node.x}
-                y={badge ? node.y + 1 : node.y + 3}
-                textAnchor="middle"
-                fontSize={node.label.length > 8 ? 7 : 8}
-                fontWeight={700}
-                fill={textColor}
-              >
-                {node.label.toUpperCase()}
-              </text>
-              {badge && (
-                <text x={node.x} y={node.y + 11} textAnchor="middle" fontSize={6.5} fill={textColor}>
-                  {badge}
-                </text>
-              )}
-            </g>
-          );
-        })}
+        {NODES.map((node) => (
+          <Node key={node.id} node={node} active={node.id === active} lit={lit.has(node.id)} />
+        ))}
       </svg>
 
-      <dl className="mt-2 grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1 text-sm">
-        <dt className="font-semibold">Focus</dt>
-        <dd className="truncate">{focus ?? "—"}</dd>
-        <dt className="font-semibold">Decision</dt>
+      <dl className="mt-2.5 grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1">
+        <dt className="font-bold">Focus</dt>
+        <dd className="truncate">{focus ?? "None"}</dd>
+        <dt className="font-bold">Decision</dt>
         <dd className="truncate">
-          {brain?.decision ? `${brain.decision.action} · ${brain.decision.reason}` : "—"}
+          {brain?.decision ? `${brain.decision.action}, ${brain.decision.reason}` : "None"}
         </dd>
-        <dt className="font-semibold">Talking to</dt>
-        <dd className="truncate">{brain?.conversation_with ?? "—"}</dd>
-        <dt className="font-semibold">Working on</dt>
-        <dd className="truncate">{brain?.want ?? "—"}</dd>
-        <dt className="font-semibold">{brain?.article ? "Reading" : "Last read"}</dt>
+        <dt className="font-bold">Talking to</dt>
+        <dd className="truncate">{brain?.conversation_with ?? "None"}</dd>
+        <dt className="font-bold">Working on</dt>
+        <dd className="truncate">{brain?.want ?? "None"}</dd>
+        <dt className="font-bold">{brain?.article ? "Reading" : "Last read"}</dt>
         <dd className="truncate">
           {shownArticle ? (
             <a href={shownArticle.url} target="_blank" rel="noopener noreferrer" className="underline" title={shownArticle.title}>
               {shownArticle.title} ({shownArticle.source})
             </a>
           ) : (
-            "—"
+            "None"
           )}
         </dd>
       </dl>
 
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
-        <Legend color={COLORS.active} label="thinking now" />
+      <div className="mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-soft">
+        <Legend color={COLORS.active} label="thinking now, route" />
         <Legend color={COLORS.lit} label="active this tick" />
-        <Legend color={COLORS.path} label="route of the tick" />
+        <Legend color={COLORS.ai} label="uses AI" />
       </div>
-    </section>
+    </Panel>
   );
 }
 
-function Legend({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
+function Node({ node, active, lit }: { node: BrainNode; active: boolean; lit: boolean }) {
+  const width = Math.round(node.label.length * 7.4 + 14);
+  const x = node.x - width / 2;
+  const y = node.y - NODE_H / 2;
+
+  return (
+    <g>
+      {active && (
+        <rect x={x - 6} y={y - 6} width={width + 12} height={NODE_H + 12} fill="none" stroke={COLORS.active} strokeWidth={4}>
+          <animate attributeName="opacity" values="1;0;1" dur="1s" calcMode="discrete" repeatCount="indefinite" />
+        </rect>
+      )}
+      <rect
+        x={x}
+        y={y}
+        width={width}
+        height={NODE_H}
+        fill={active ? COLORS.active : lit ? COLORS.lit : COLORS.idle}
+        stroke={COLORS.ink}
+        strokeWidth={3}
+      />
+      {node.ai && <rect x={x + width - 7} y={y} width={7} height={7} fill={COLORS.ai} />}
+      <text x={node.x} y={node.y + 5} textAnchor="middle" fill={lit && !active ? "#fff" : COLORS.ink} className="font-pixel text-[14px] font-medium">
+        {node.label}
+      </text>
+    </g>
+  );
+}
+
+function Legend({ color, label }: { color: string; label: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span
-        className={`inline-block h-3 w-3 rounded-full border-2 ${dashed ? "border-dashed border-gray-400" : "border-black"}`}
-        style={{ backgroundColor: color }}
-      />
+      <span className="inline-block h-3.5 w-3.5 border-2 border-ink" style={{ backgroundColor: color }} />
       {label}
     </span>
   );

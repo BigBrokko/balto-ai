@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Panel from "@/components/Panel";
 import type { SimEvent } from "@/lib/db";
 
 export default function EventsPanel({ initialEvents }: { initialEvents: SimEvent[] }) {
@@ -29,37 +30,39 @@ export default function EventsPanel({ initialEvents }: { initialEvents: SimEvent
   const ordered = [...events].reverse(); // oudste boven, nieuwste onder
 
   return (
-    <section className="flex min-h-0 flex-1 flex-col rounded-lg border-2 border-black p-4">
-      <h2 className="mb-4 font-bold">Events</h2>
-
+    <Panel title="Events" className="min-h-0 flex-1">
       <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <ul className="mt-auto space-y-2">
             {ordered.map((e) => (
             <li
                 key={e.id}
-                className={`rounded border-2 px-3 py-2 ${importanceStyle(e.importance)}`}
+                className={`px-3.5 py-2.5 ${importanceStyle(e.importance)}`}
             >
-                <div className="mb-1 flex items-center gap-2 text-xs text-gray-500">
-                  <span>day {e.day}</span>
-                  {e.tick !== null && <span>· tick {e.tick}</span>}
-                  <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-700">
+                <div className="mb-1 flex items-center gap-2 text-sm text-soft">
+                  <span>
+                    day {e.day}
+                    {e.tick !== null && `, tick ${e.tick}`}
+                  </span>
+                  <span className="bg-white px-1.5 font-semibold text-ink">
                     {e.event_type}
                   </span>
-                  <span className="ml-auto">★ {e.importance}</span>
+                  <span className="ml-auto font-semibold" title="Importance">
+                    {e.importance}/10
+                  </span>
                 </div>
                 <p>{formatEventData(e.event_data)}</p>
             </li>
             ))}
         </ul>
       </div>
-    </section>
+    </Panel>
   );
 }
 
 function importanceStyle(importance: number) {
-  if (importance >= 8) return "border-red-500 bg-red-50";
-  if (importance >= 5) return "border-amber-500 bg-amber-50";
-  return "border-black";
+  if (importance >= 8) return "bg-blossom";
+  if (importance >= 5) return "bg-butter";
+  return "bg-sky";
 }
 
 // event_data kan platte tekst zijn of een JSON-string
